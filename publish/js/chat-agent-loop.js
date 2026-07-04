@@ -73,7 +73,7 @@
         if (round === 0 && hasTaskChecklist()) {
           S.state.chat.messages.push({
             role: 'user',
-            content: '你刚才没有调用工具。请现在立即执行任务清单的第一项，必须输出 write_file 工具块写入工作区，不要只解释。',
+            content: '提醒：如果本轮需要创建或更新工作区文件，请使用 write_file 工具块；普通聊天文字不会写入工作区。',
             hidden: true
           });
           S.state.chat.messages.push({ role: 'assistant', content: '', streaming: true });
@@ -105,7 +105,7 @@
       S.state.chat.messages.push({
         role: 'user',
         content: '【工具执行结果】\n' + S.formatToolResults(results) +
-          '\n\n请继续处理清单中的下一项未完成任务；如果还有文件未写入，直接输出 write_file 工具块。',
+          '\n\n如需继续创建或更新文件，请继续使用 write_file 工具块。',
         hidden: true
       });
 
