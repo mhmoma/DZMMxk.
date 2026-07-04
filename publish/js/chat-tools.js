@@ -1,6 +1,21 @@
 (function (S) {
+  function decodeToolText(text) {
+    var s = String(text || '');
+    for (var i = 0; i < 2; i++) {
+      s = s.replace(/&amp;/g, '&')
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .replace(/&quot;/g, '"')
+        .replace(/&#39;/g, "'");
+    }
+    return s;
+  }
+
+  S.decodeToolText = decodeToolText;
+
   S.parseToolCalls = function (text) {
     var calls = [];
+    text = decodeToolText(text);
     var re = /<<<TOOL[:：]\s*([a-z_]+)>>>\s*([\s\S]*?)<<<END_TOOL>>>/g;
     var m;
     while ((m = re.exec(String(text || ''))) !== null) {
@@ -151,7 +166,8 @@
   };
 
   S.stripToolBlocks = function (text) {
-    return String(text || '').replace(/<<<TOOL[:：]\s*[a-z_]+>>>\s*[\s\S]*?<<<END_TOOL>>>/g, '').trim();
+    return decodeToolText(text).replace(/<\/?code>/gi, '')
+      .replace(/<<<TOOL[:：]\s*[a-z_]+>>>\s*[\s\S]*?<<<END_TOOL>>>/g, '').trim();
   };
 
   S.formatToolResults = function (results) {

@@ -87,7 +87,7 @@
       var calls = S.collectToolCalls ? S.collectToolCalls(msg.content) : S.parseToolCalls(msg.content);
       if (!calls.length) {
         if (taskMode) {
-          var clean = S.stripToolOutput ? S.stripToolOutput(msg.content) : S.stripToolBlocks(msg.content);
+          var clean = (S.stripToolOutput ? S.stripToolOutput(msg.content) : S.stripToolBlocks(msg.content)).replace(/^✓ 工具已执行.*$/gm, '').trim();
           msg.content = (clean || 'AI 没有调用工具') + '\n\n⚠ 本轮没有写入工作区，已强制要求 AI 重试工具调用。';
           S.state.chat.messages.push({
             role: 'user',
