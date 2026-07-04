@@ -140,6 +140,14 @@
   resize: vertical;
 }
 
+.todo-core {
+  padding: 8px;
+  margin-bottom: 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.025);
+}
+
 .section-label {
   margin: 8px 0 6px;
   font-size: 12px;
@@ -161,19 +169,157 @@
   gap: 4px;
 }
 
+.todo-group {
+  margin-bottom: 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.018);
+  overflow: hidden;
+}
+
+.todo-group summary {
+  display: flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 8px 10px;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 700;
+  list-style: none;
+  cursor: pointer;
+}
+
+.todo-group summary::-webkit-details-marker {
+  display: none;
+}
+
+.todo-group summary::after {
+  content: "›";
+  margin-left: auto;
+  color: var(--text-muted);
+  transition: transform 0.16s ease;
+}
+
+.todo-group[open] summary {
+  border-bottom: 1px solid var(--border);
+}
+
+.todo-group[open] summary::after {
+  transform: rotate(90deg);
+}
+
+.todo-group > .field,
+.todo-group > .todo-chip-grid,
+.todo-group > .todo-two-col,
+.todo-group > .todo-chars-head,
+.todo-group > #todoChars,
+.todo-group > .section-label {
+  margin-left: 8px;
+  margin-right: 8px;
+}
+
+.todo-group > .todo-chip-grid:first-of-type,
+.todo-group > .todo-chars-head:first-of-type,
+.todo-group > .field:first-of-type {
+  margin-top: 8px;
+}
+
+.todo-chip-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.todo-chip-grid label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.todo-chip-grid input {
+  width: 13px;
+  height: 13px;
+  margin: 0;
+  flex: 0 0 auto;
+  accent-color: var(--primary);
+}
+
+.todo-chip-grid span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.todo-chip-grid label:has(input:checked) {
+  color: var(--text);
+  border-color: rgba(236, 72, 153, 0.45);
+  background: rgba(236, 72, 153, 0.11);
+}
+
+.todo-two-col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
 .todo-chars-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   margin-bottom: 6px;
+  color: var(--text-muted);
+  font-size: 12px;
 }
 
 .todo-char-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
   padding: 8px;
   margin-bottom: 8px;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--surface-2);
+}
+
+.todo-char-card .field {
+  margin-bottom: 0;
+}
+
+.todo-char-card .field:has(.todo-char-outline) {
+  grid-column: 1 / -1;
+}
+
+.todo-char-del {
+  grid-column: 1 / -1;
+  justify-self: end;
+}
+
+.todo-output-summary {
+  position: sticky;
+  bottom: 0;
+  margin-top: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: rgba(26, 29, 39, 0.96);
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.todo-output-summary strong {
+  color: var(--text);
+  font-weight: 700;
 }
 
 #apiModelManual {

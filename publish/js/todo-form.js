@@ -106,7 +106,32 @@
       (id > 1 ? '<button type="button" class="btn ghost small todo-char-del">删除</button>' : '');
     box.appendChild(div);
     var del = div.querySelector('.todo-char-del');
-    if (del) del.addEventListener('click', function () { div.remove(); });
+    if (del) del.addEventListener('click', function () {
+      div.remove();
+      S.updateTodoSummary();
+    });
+    div.addEventListener('input', S.updateTodoSummary);
+    S.updateTodoSummary();
+  };
+
+  S.updateTodoSummary = function () {
+    var box = document.getElementById('todoOutputSummary');
+    if (!box) return;
+    var f = S.collectTodoForm();
+    var files = [];
+    if (f.needBackground) files.push('背景设定.yaml');
+    if (f.cardType === 'generator') files.push('生成器设定.yaml');
+    if (f.needCharacter !== false) {
+      (f.characters || []).forEach(function (ch) {
+        files.push('角色设定_' + ((ch.name || '').trim() || '主角') + '.yaml');
+      });
+    }
+    files.push('规则.yaml');
+    if (f.needOpening) files.push('开场白.md');
+    if (f.needScenario) files.push('情景.yaml');
+    if (f.needDialogue) files.push('对话示例.md');
+    files.push('创作者注释.md', (f.workName || '作品名称') + '.yaml');
+    box.innerHTML = '<strong>将生成</strong> ' + files.join(' / ');
   };
 
   S.saveTodoForm = function (form) {
@@ -121,9 +146,13 @@
   S.initTodoForm = async function () {
     S.state.todoForm = await S.loadTodoForm();
     S.fillTodoForm(S.state.todoForm);
+    S.updateTodoSummary();
     S.bindTodoSend();
     var addBtn = document.getElementById('btnTodoAddChar');
     if (addBtn) addBtn.addEventListener('click', function () { S.addTodoCharacter(); });
+    var panel = document.getElementById('todoPanel');
+    if (panel) panel.addEventListener('input', S.updateTodoSummary);
+    if (panel) panel.addEventListener('change', S.updateTodoSummary);
     var workEl = document.getElementById('todoWorkName');
     if (workEl) workEl.addEventListener('input', function () {
       var f = S.collectTodoForm();

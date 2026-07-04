@@ -62,54 +62,83 @@
         <button type="button" class="btn primary small" id="btnTodoSend">生成并发送</button>
       </div>
       <div class="panel-body scroll-area todo-form-body">
-        <label class="field"><span>作品名称</span><input id="todoWorkName" placeholder="作品名"></label>
-        <label class="field"><span>卡片类型</span>
-          <select id="todoCardType">
-            <option value="single">单人角色卡</option>
-            <option value="multi">多人角色卡</option>
-            <option value="rpg">RPG 世界观卡</option>
-            <option value="generator">生成器卡</option>
-          </select>
-        </label>
-        <label class="field"><span>创作者</span><input id="todoCreator"></label>
-        <label class="field"><span>题材风格</span><input id="todoWorkType" placeholder="古代、都市..."></label>
-        <div class="todo-checks">
-          <label><input type="checkbox" id="todoNeedBg" checked> 背景设定</label>
-          <label><input type="checkbox" id="todoNeedChar" checked> 角色设定</label>
-          <label><input type="checkbox" id="todoNeedOpening" checked> 开场白</label>
-          <label><input type="checkbox" id="todoNeedScenario"> 情景</label>
-          <label><input type="checkbox" id="todoNeedDialogue" checked> 对话示例</label>
+        <div class="todo-core">
+          <label class="field"><span>作品名称</span><input id="todoWorkName" placeholder="作品名"></label>
+          <label class="field"><span>卡片类型</span>
+            <select id="todoCardType">
+              <option value="single">单人角色卡</option>
+              <option value="multi">多人角色卡</option>
+              <option value="rpg">RPG 世界观卡</option>
+              <option value="generator">生成器卡</option>
+            </select>
+          </label>
+          <label class="field"><span>题材风格</span><input id="todoWorkType" placeholder="古代、都市..."></label>
+          <label class="field"><span>创作者</span><input id="todoCreator"></label>
         </div>
-        <p class="section-label">规则（必填）</p>
-        <div class="todo-checks">
-          <label><input type="checkbox" id="todoRuleNoUser" checked> 防抢话</label>
-          <label><input type="checkbox" id="todoRuleThird" checked> 第三人称</label>
-          <label><input type="checkbox" id="todoRuleSlow" checked> 放慢情节</label>
-          <label><input type="checkbox" id="todoRuleColloq" checked> 口语化</label>
-          <label><input type="checkbox" id="todoRuleMulti" checked> 多角色说明</label>
-        </div>
-        <label class="field"><span>背景大纲</span><textarea id="todoBgOutline" rows="2" placeholder="简略：时代、地点、核心规则..."></textarea></label>
-        <label class="field inline"><span>时代</span><input id="todoBgEra" placeholder="可选"></label>
-        <label class="field inline"><span>地点</span><input id="todoBgLocation" placeholder="可选"></label>
-        <label class="field"><span>背景详述</span><textarea id="todoBgDesc" rows="2" placeholder="详细模式可选"></textarea></label>
-        <label class="field"><span>特殊规则</span><textarea id="todoBgRules" rows="2" placeholder="可选"></textarea></label>
-        <div class="todo-chars-head">
-          <span class="section-label">角色</span>
-          <button type="button" class="btn ghost small" id="btnTodoAddChar">+ 角色</button>
-        </div>
-        <div id="todoChars"></div>
-        <label class="field"><span>自定义规则</span><textarea id="todoRulesCustom" rows="2" placeholder="叙事风格、禁忌话题..."></textarea></label>
-        <label class="field"><span>开场白大纲</span><textarea id="todoOpeningOutline" rows="2"></textarea></label>
-        <p class="section-label">开场白篇幅</p>
-        <div class="todo-checks">
-          <label><input type="radio" name="todoOpeningLen" value="300-500字"> 300-500</label>
-          <label><input type="radio" name="todoOpeningLen" value="500-800字" checked> 500-800</label>
-          <label><input type="radio" name="todoOpeningLen" value="800-1200字"> 800-1200</label>
-        </div>
-        <label class="field"><span>情景大纲</span><textarea id="todoScenarioOutline" rows="2"></textarea></label>
-        <label class="field"><span>对话场景</span><input id="todoDialogueScenes" placeholder="日常、紧张..."></label>
-        <label class="field"><span>创作者注释</span><textarea id="todoCreatorOutline" rows="2"></textarea></label>
-        <label class="field"><span>额外需求</span><textarea id="todoExtra" rows="2"></textarea></label>
+
+        <details class="todo-group" open>
+          <summary>输出内容</summary>
+          <div class="todo-chip-grid">
+            <label><input type="checkbox" id="todoNeedBg" checked><span>背景</span></label>
+            <label><input type="checkbox" id="todoNeedChar" checked><span>角色</span></label>
+            <label><input type="checkbox" id="todoNeedOpening" checked><span>开场白</span></label>
+            <label><input type="checkbox" id="todoNeedScenario"><span>情景</span></label>
+            <label><input type="checkbox" id="todoNeedDialogue" checked><span>对话</span></label>
+          </div>
+        </details>
+
+        <details class="todo-group" open>
+          <summary>角色</summary>
+          <div class="todo-chars-head">
+            <span>角色卡片</span>
+            <button type="button" class="btn ghost small" id="btnTodoAddChar">+ 角色</button>
+          </div>
+          <div id="todoChars"></div>
+        </details>
+
+        <details class="todo-group">
+          <summary>背景设定</summary>
+          <label class="field"><span>背景大纲</span><textarea id="todoBgOutline" rows="2" placeholder="简略：时代、地点、核心规则..."></textarea></label>
+          <div class="todo-two-col">
+            <label class="field"><span>时代</span><input id="todoBgEra" placeholder="可选"></label>
+            <label class="field"><span>地点</span><input id="todoBgLocation" placeholder="可选"></label>
+          </div>
+          <label class="field"><span>背景详述</span><textarea id="todoBgDesc" rows="2" placeholder="详细模式可选"></textarea></label>
+          <label class="field"><span>特殊规则</span><textarea id="todoBgRules" rows="2" placeholder="可选"></textarea></label>
+        </details>
+
+        <details class="todo-group">
+          <summary>规则</summary>
+          <div class="todo-chip-grid">
+            <label><input type="checkbox" id="todoRuleNoUser" checked><span>防抢话</span></label>
+            <label><input type="checkbox" id="todoRuleThird" checked><span>第三人称</span></label>
+            <label><input type="checkbox" id="todoRuleSlow" checked><span>慢节奏</span></label>
+            <label><input type="checkbox" id="todoRuleColloq" checked><span>口语化</span></label>
+            <label><input type="checkbox" id="todoRuleMulti" checked><span>多角色</span></label>
+          </div>
+          <label class="field"><span>自定义规则</span><textarea id="todoRulesCustom" rows="2" placeholder="叙事风格、禁忌话题..."></textarea></label>
+        </details>
+
+        <details class="todo-group">
+          <summary>开场 / 情景 / 对话</summary>
+          <label class="field"><span>开场白大纲</span><textarea id="todoOpeningOutline" rows="2"></textarea></label>
+          <p class="section-label">开场白篇幅</p>
+          <div class="todo-chip-grid">
+            <label><input type="radio" name="todoOpeningLen" value="300-500字"><span>300-500</span></label>
+            <label><input type="radio" name="todoOpeningLen" value="500-800字" checked><span>500-800</span></label>
+            <label><input type="radio" name="todoOpeningLen" value="800-1200字"><span>800-1200</span></label>
+          </div>
+          <label class="field"><span>情景大纲</span><textarea id="todoScenarioOutline" rows="2"></textarea></label>
+          <label class="field"><span>对话场景</span><input id="todoDialogueScenes" placeholder="日常、紧张..."></label>
+        </details>
+
+        <details class="todo-group">
+          <summary>补充要求</summary>
+          <label class="field"><span>创作者注释</span><textarea id="todoCreatorOutline" rows="2"></textarea></label>
+          <label class="field"><span>额外需求</span><textarea id="todoExtra" rows="2"></textarea></label>
+        </details>
+
+        <div class="todo-output-summary" id="todoOutputSummary"></div>
       </div>
     </section>
 
