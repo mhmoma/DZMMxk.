@@ -25,8 +25,11 @@
     var md = '# DZMM 角色卡创作任务清单\n\n';
 
     md += '## 工作区写入说明\n\n';
-    md += '- 需要创建或更新文件时，请使用 `write_file` 工具块；普通回复不会进入工作区。\n';
-    md += '- 输出文件名以本清单标注的 `输出文件` 为准。\n\n---\n\n';
+    md += '- 处理本清单时，直接从第一项开始产出；不要只回复“已阅读”或“我将开始”。\n';
+    md += '- 需要创建新文件或完整覆盖文件时，请使用 `write_file` 工具块；普通回复不会进入工作区。\n';
+    md += '- 修改已有文件前，先用 `read_file` / `read_file_lines` / `search_files` 查看内容，再用 `replace_in_file` / `insert_in_file` / `append_file` 精确修改。\n';
+    md += '- 信息不完整时，基于已填写内容合理补全，先输出可编辑草稿。\n';
+    md += '- 每轮至少创建或更新一个输出文件；输出文件名以本清单标注的 `输出文件` 为准。\n\n---\n\n';
 
     md += '## 基本信息\n\n**作品名称：** ' + w + '\n\n';
     md += '**卡片类型：** ' + cardTypeLabel(cardType) + ' (`' + cardType + '`)\n\n';
@@ -86,6 +89,8 @@
     if (cardType === 'generator') md += '- `生成器设定.yaml` → before_char\n';
     if (needCharacter) charNames.forEach(function (n) { md += '- `角色设定_' + n + '.yaml` → after_char\n'; });
     if (needDialogue) md += '- `对话示例.md` → after_char（对话补充条目）\n';
+    md += '- 额外设定可新建 `.yaml` / `.md` 文件，预览和打包会自动加入世界书。\n';
+    md += '- `开场白.md`、`情景.yaml`、`创作者注释.md` 属于字段文件，不会作为额外世界书条目。\n';
     md += '\n**参考模板：** `基础模板/Z.8.世界书条目.md`\n\n---\n\n';
 
     if (needOpening) {
