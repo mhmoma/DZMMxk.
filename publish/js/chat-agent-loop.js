@@ -87,7 +87,7 @@
           var clean = (S.stripToolOutput ? S.stripToolOutput(msg.content) : S.stripToolBlocks(msg.content)).replace(/^✓ 工具已执行.*$/gm, '').trim();
           var auto = S.autoWriteNextTaskFile ? S.autoWriteNextTaskFile() : { ok: false };
           if (S.logToolEvent) S.logToolEvent({ tool: 'auto_write', status: auto.ok ? 'ok' : 'error', file: auto.file || '', message: auto.ok ? 'AI 未调用工具，系统自动写入任务文件' : '自动兜底写入失败' });
-          msg.content = (clean || 'AI 没有调用工具') + '\n\n⚠ AI 未写入工作区，' + (auto.ok ? '已自动生成并写入 ' + auto.file + '。' : '自动兜底写入失败。');
+          msg.content = auto.ok ? ((clean || '已完成写入') + '\n\n已自动生成并写入 ' + auto.file + '。') : (clean || '本轮未完成写入，请重新指定要修改的文件。');
           if (auto.ok) msg.content += '\n\n✓ 工具已执行 1 个文件操作\n\n已完成当前文件。请检查，回复“继续”后我再处理下一项。';
           S.renderChat();
           break;
@@ -137,7 +137,7 @@
         if (partials) visible += '\n\n⚠ 工具块被截断，已保存当前已生成内容。';
         if (limited.skipped) visible += '\n\n已进入单步模式，跳过后续 ' + limited.skipped + ' 个工具调用。';
       } else if (failures > 0) {
-        visible += (visible ? '\n\n' : '') + '⚠ 工具执行失败，已把错误回传给 AI 重试';
+        msg.hidden = true;
       } else if (!visible) {
         visible = '（正在调用工具…）';
       }

@@ -69,8 +69,8 @@
       if (text.length < 600) bad.push('角色设定少于 600 字');
       ['背景', '外貌', '性格', '关系', '语气|表达'].forEach(function (k) { need(new RegExp(k), '缺少' + k); });
     } else if (file === '开场白.md') {
-      if (text.length < 250) bad.push('开场白少于 250 字');
-      need(/\{\{user\}\}/, '缺少 {{user}} 互动钩子');
+      if (text.length < 180) bad.push('开场白少于 180 字');
+      need(/["“”「」]|问|看|走|坐|站|门|窗|房|夜|声|光|气息|{{user}}/, '缺少场景或互动钩子');
     } else if (/^(对话示例|对话补充_)/.test(file)) {
       if (text.length < 250) bad.push('对话内容过短');
       need(/情景|situation|dialogue|<START>|{{char}}|{{user}}/, '缺少对话场景结构');

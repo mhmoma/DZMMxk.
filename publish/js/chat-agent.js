@@ -5,7 +5,12 @@
 
   S.buildApiMessages = function () {
     var tools = (S.TOOL_PROMPT || '');
-    var ws = S.buildWorkspaceContext();
+    var latest = '';
+    for (var i = S.state.chat.messages.length - 1; i >= 0; i--) {
+      var m = S.state.chat.messages[i];
+      if (m.role === 'user' && m.content) { latest = m.content; break; }
+    }
+    var ws = S.buildWorkspaceContext(latest);
     var sys = [tools, ws].filter(Boolean).join('\n\n');
     var out = sys ? [{ role: 'system', content: sys }] : [];
     S.state.chat.messages.forEach(function (m) {

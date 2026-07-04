@@ -35,15 +35,35 @@
     return names.length ? names : all.slice();
   };
 
-  S.buildWorkspaceContext = function () {
+  function clip(text, max) {
+    text = String(text || '');
+    return text.length > max ? text.slice(0, max) + '\n...[已截断]' : text;
+  }
+
+  S.buildWorkspaceContext = function (query) {
     var snap = S.wsSnapshot ? S.wsSnapshot() : { root: '', files: S.listProjectFiles() };
     var tokens = S.cardTokenStats ? S.cardTokenStats(S.state.project) : null;
+    var picked = S.resolveRelevantFiles ? S.resolveRelevantFiles(query || '') : [];
+    var used = {};
+    var budget = 12000;
+    var fileBlocks = [];
+    picked.forEach(function (file) {
+      if (used[file] || budget <= 0) return;
+      used[file] = true;
+      var body = S.wsRead ? S.wsRead(file) : '';
+      if (!body || !body.trim()) return;
+      var take = Math.min(2200, budget);
+      var clipped = clip(body, take);
+      budget -= clipped.length;
+      fileBlocks.push('## ' + file + '\n' + clipped);
+    });
     var lines = [
       '【工作区】',
       '路径：' + (snap.root || '作品/'),
       '当前文件：' + (S.state.activeFile || '无'),
       '文件：' + (snap.files.length ? snap.files.join('、') : '（空）'),
-      tokens ? '角色卡总Token估算：' + tokens.total + '（字段 ' + tokens.fields + '，世界书 ' + tokens.book + '）' : ''
+      tokens ? '角色卡总Token估算：' + tokens.total + '（字段 ' + tokens.fields + '，世界书 ' + tokens.book + '）' : '',
+      fileBlocks.length ? '【已写入文件内容摘录】\n' + fileBlocks.join('\n\n') : ''
     ].filter(Boolean);
     return lines.join('\n');
   };
