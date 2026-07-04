@@ -119,6 +119,8 @@
         }
       }
       if (!ok) return '未写入 ' + fn + '：文件名无效、内容未变化或格式校验未通过';
+      var q = S.assessFileQuality ? S.assessFileQuality(fn, S.wsRead(fn)) : { ok: true, issues: [] };
+      if (!q.ok) return '错误: ' + fn + ' 质量未达标：' + q.issues.join('；') + '。请重写完整文件。';
       return '已写入 ' + fn + '（' + content.length + ' 字）';
     }
     if (name === 'replace_in_file') {

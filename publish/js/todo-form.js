@@ -26,6 +26,9 @@
       needOpening: chk('todoNeedOpening'),
       needScenario: chk('todoNeedScenario'),
       needDialogue: chk('todoNeedDialogue'),
+      writingDepth: val('todoWritingDepth') || 'standard',
+      playerProfile: val('todoPlayerProfile') || 'none',
+      dynamicMode: val('todoDynamicMode') || 'none',
       ruleNoUser: chk('todoRuleNoUser'),
       ruleThirdPerson: chk('todoRuleThird'),
       ruleSlowPace: chk('todoRuleSlow'),
@@ -59,6 +62,9 @@
     setChk('todoNeedOpening', form.needOpening);
     setChk('todoNeedScenario', form.needScenario);
     setChk('todoNeedDialogue', form.needDialogue);
+    set('todoWritingDepth', form.writingDepth || 'standard');
+    set('todoPlayerProfile', form.playerProfile || 'none');
+    set('todoDynamicMode', form.dynamicMode || 'none');
     setChk('todoRuleNoUser', form.ruleNoUser);
     setChk('todoRuleThird', form.ruleThirdPerson);
     setChk('todoRuleSlow', form.ruleSlowPace);
@@ -130,6 +136,7 @@
     if (f.needOpening) files.push('开场白.md');
     if (f.needScenario) files.push('情景.yaml');
     if (f.needDialogue) files.push('对话示例.md');
+    if (S.getAdvancedTodoFiles) files = files.concat(S.getAdvancedTodoFiles(f));
     files.push('创作者注释.md', (f.workName || '作品名称') + '.yaml');
     box.innerHTML = '<strong>将生成</strong> ' + files.join(' / ');
   };

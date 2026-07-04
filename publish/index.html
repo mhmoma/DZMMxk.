@@ -92,6 +92,33 @@
         </details>
 
         <details class="todo-group" open>
+          <summary>写作质量</summary>
+          <label class="field"><span>写作深度</span>
+            <select id="todoWritingDepth">
+              <option value="light">轻量：基础可用</option>
+              <option value="standard" selected>标准：基础 + 语气补充</option>
+              <option value="deep">深度：采访 + 阶段设定</option>
+              <option value="world">世界增强：事件/地点/NPC</option>
+            </select>
+          </label>
+          <label class="field"><span>玩家设定</span>
+            <select id="todoPlayerProfile">
+              <option value="none">不生成</option>
+              <option value="brief" selected>简要玩家角色</option>
+              <option value="full">完整玩家角色</option>
+            </select>
+          </label>
+          <label class="field"><span>动态内容</span>
+            <select id="todoDynamicMode">
+              <option value="none">不启用</option>
+              <option value="staged" selected>分阶段角色</option>
+              <option value="events">动态事件</option>
+              <option value="both">阶段 + 事件</option>
+            </select>
+          </label>
+        </details>
+
+        <details class="todo-group" open>
           <summary>角色</summary>
           <div class="todo-chars-head">
             <span>角色卡片</span>
@@ -231,6 +258,7 @@
   <script src="./js/png-embed.js"></script>
   <script src="./js/dialog.js"></script>
   <script src="./js/book-settings.js"></script>
+  <script src="./js/writing-quality.js"></script>
   <script src="./js/download-ui.js"></script>
   <script src="./js/export.js"></script>
   <script src="./js/workflow.js"></script>

@@ -38,11 +38,15 @@
     md += '- 背景设定必须包含时代、地点、日常环境、关系前提、故事基调、关键场景。\n';
     md += '- 规则文件必须使用结构化 YAML/XML 包裹，并展开每条规则的执行细则。\n';
     md += '- 开场白、对话示例、创作者注释不能只写占位句；按本清单目标篇幅直接生成可用草稿。\n\n---\n\n';
+    if (S.qualityRequirementsMarkdown) md += S.qualityRequirementsMarkdown() + '\n\n---\n\n';
 
     md += '## 基本信息\n\n**作品名称：** ' + w + '\n\n';
     md += '**卡片类型：** ' + cardTypeLabel(cardType) + ' (`' + cardType + '`)\n\n';
     md += '**题材/风格：** ' + (form.workType || '_[待填写]_') + '\n\n';
     md += '**创作者：** ' + (creator || '_[待填写]_') + '\n\n---\n\n';
+    md += '**写作深度：** ' + (form.writingDepth || 'standard') + '\n\n';
+    md += '**玩家设定：** ' + (form.playerProfile || 'none') + '\n\n';
+    md += '**动态内容：** ' + (form.dynamicMode || 'none') + '\n\n---\n\n';
     md += '## 创作任务清单\n\n';
 
     if (needBackground) {
@@ -118,6 +122,8 @@
       if (form.dialogueScenes) md += '**场景：** ' + form.dialogueScenes + '\n\n';
       md += '**参考模板：** `基础模板/Z.4.对话示例.md`\n\n---\n\n';
     }
+
+    if (S.advancedTodoMarkdown) md += S.advancedTodoMarkdown(form);
 
     md += '### ✅ 创作者注释\n\n**输出文件：** `创作者注释.md` → 映射 `creator_notes`（上架展示，≥20字）\n\n';
     if (form.creatorNotesOutline) md += '```\n' + form.creatorNotesOutline + '\n```\n\n';

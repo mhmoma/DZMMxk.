@@ -122,6 +122,16 @@
     return '这是一张以现代都市日常为基调的角色卡，重点表现{{char}}对{{user}}的温柔照顾、轻微说教、家庭陪伴和慢节奏互动。适合喜欢生活化对话与细腻情绪推进的玩家。';
   }
 
+  function draftAdvanced(file, m) {
+    var name = file.replace(/^(对话补充_|角色采访_|阶段设定_)/, '').replace(/\.(ya?ml|md)$/i, '') || '{{char}}';
+    if (/^玩家角色_/.test(file)) return '<protagonist_profile>\n核心身份:\n  名称: {{user}}\n  标签: 与' + m.name + '世界观相容的玩家角色\n背景:\n  {{user}}拥有可自由发挥的过去，目前因剧情起点进入主要舞台。\n外貌描写:\n  外貌细节由玩家自行决定，设定仅保留不冲突的基础存在感。\n性格:\n  不固定{{user}}的具体性格，允许玩家通过选择和对话塑造。\n能力:\n  具备参与当前故事的基础行动能力，但不预设全能。\n</protagonist_profile>';
+    if (/^对话补充_/.test(file)) return '<character_dialogue_corpus character="' + name + '">\nentries:\n  - dialogue_entry:\n      situation: "日常问候"\n      tone_emotion: "自然、贴近人设"\n      dialogue: |\n        {{char}}看向{{user}}，用符合自身性格的方式开启对话，语气不过度夸张。\n  - dialogue_entry:\n      situation: "意见分歧"\n      tone_emotion: "克制但有立场"\n      dialogue: |\n        {{char}}没有替{{user}}下决定，而是表达自己的判断并等待回应。\n  - dialogue_entry:\n      situation: "保护重要之人"\n      tone_emotion: "坚定、警觉"\n      dialogue: |\n        {{char}}会优先确认{{user}}的处境，再用行动而非空话推进场景。\n  - dialogue_entry:\n      situation: "触及软肋"\n      tone_emotion: "犹豫、短暂防御"\n      dialogue: |\n        {{char}}的回答变慢，动作暴露真实情绪，但仍保持角色底线。\n  - dialogue_entry:\n      situation: "关键决定"\n      tone_emotion: "认真、主动"\n      dialogue: |\n        {{char}}说明选择的代价和理由，把最终决定权留给{{user}}。\n</character_dialogue_corpus>';
+    if (/^角色采访_/.test(file)) return '<character_interview character="' + name + '">\ninterview_session:\n  - 核心动机:\n      question: "你真正想守住的东西是什么？"\n      answer: |\n        {{char}}沉默片刻，回答中透露目标、恐惧和不愿承认的软弱。\n  - 过去转折:\n      question: "有没有一个时刻改变了你？"\n      answer: |\n        {{char}}回忆关键事件，动作和语气显示这段经历仍影响现在。\n  - 关系边界:\n      question: "你如何看待{{user}}？"\n      answer: |\n        {{char}}不会替{{user}}定义关系，只表达自身态度和保留。\n</character_interview>';
+    if (/^阶段设定_/.test(file)) return '<staged_character_behavior character="' + name + '">\n阶段选择规则:\n  默认阶段: 初识\n  判断依据:\n    - 根据对话历史、共同经历和明确事件判断当前阶段\n    - 未发生明确进展时不得越级\n    - 不使用变量、EJS、正则或脚本\n阶段:\n  初识:\n    适用条件:\n      - 刚认识或信任不足\n    行为指导:\n      - 保持距离感，回应克制，避免过度亲密\n  熟悉:\n    适用条件:\n      - 已有稳定互动和基本信任\n    行为指导:\n      - 主动交流更多细节，但仍保留边界\n  深入:\n    适用条件:\n      - 经历关键事件或情感确认\n    行为指导:\n      - 表现独特依赖、保护或坦白，但不替{{user}}决定\n</staged_character_behavior>';
+    if (/^(地点|事件|NPC)_/.test(file)) return '世界书:\n  常驻: false\n  关键词: ' + file.replace(/\.(ya?ml|md)$/i, '').replace(/_/g, ', ') + '\n\n<event_trigger name="' + file.replace(/\.(ya?ml|md)$/i, '') + '">\n触发条件:\n  - 对话或场景明确提到相关关键词\n触发后指导:\n  - 描写环境、人物压力和可互动细节\n  - 逐步推进，不强制替{{user}}做决定\n禁止事项:\n  - 不要无条件触发\n  - 不要一次性结束事件\n</event_trigger>';
+    return '';
+  }
+
   S.draftTaskFile = function (file) {
     var m = meta();
     if (file === '背景设定.yaml') return draftBackground(m);
@@ -132,7 +142,7 @@
     if (file === '创作者注释.md') return draftNotes(m);
     if (file === '情景.yaml') return 'scenario:\n  当前场景: {{char}}与{{user}}在家中展开日常互动\n  氛围: 温柔、克制、生活化\n  目标: 通过小事推动关系和情绪变化';
     if (file === '生成器设定.yaml') return 'generator:\n  主题: ' + m.name + '\n  输出目标: 生成现代都市日常风格的角色互动设定\n  风格: 细腻、慢节奏、口语化';
-    return '';
+    return draftAdvanced(file, m);
   };
 
   S.autoWriteNextTaskFile = function () {

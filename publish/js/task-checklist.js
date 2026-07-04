@@ -20,6 +20,7 @@
     if (form.needOpening) items.push({ file: '开场白.md', label: '开场白.md' });
     if (form.needScenario) items.push({ file: '情景.yaml', label: '情景.yaml' });
     if (form.needDialogue) items.push({ file: '对话示例.md', label: '对话示例.md' });
+    if (S.addAdvancedChecklistItems) S.addAdvancedChecklistItems(items, form);
     items.push({ file: '创作者注释.md', label: '创作者注释.md' });
     items.push({ virtual: 'yaml', label: w + '.yaml' });
     items.push({ virtual: 'png', label: '导出 PNG 上架' });
@@ -51,8 +52,7 @@
     var valid = S.validateProject ? S.validateProject(S.state.project) : { ok: false };
     var requiredDone = list.every(function (it) {
       if (!it.file) return true;
-      var b = S.wsRead ? S.wsRead(it.file) : '';
-      return !!(b && b.trim().length >= 8);
+      return S.isTaskFileDone ? S.isTaskFileDone(it.file) : !!((S.wsRead ? S.wsRead(it.file) : '').trim().length >= 8);
     });
     list.forEach(function (item) {
       if (item.virtual === 'yaml') {
@@ -64,8 +64,7 @@
         return;
       }
       if (!item.file) return;
-      var body = S.wsRead ? S.wsRead(item.file) : '';
-      item.done = !!(body && body.trim().length >= 8);
+      item.done = S.isTaskFileDone ? S.isTaskFileDone(item.file) : !!((S.wsRead ? S.wsRead(item.file) : '').trim().length >= 8);
     });
     S.saveTaskChecklist();
   };
