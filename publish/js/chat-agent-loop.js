@@ -179,6 +179,7 @@
     if (last && last.content) {
       var cleaned = S.stripToolOutput ? S.stripToolOutput(last.content) : S.stripToolBlocks(last.content);
       if (cleaned !== last.content) last.content = cleaned || '（已完成工具调用）';
+      if (S.capturePendingEditAction) S.capturePendingEditAction(last.content);
     }
   };
 

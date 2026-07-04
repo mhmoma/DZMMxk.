@@ -9,6 +9,7 @@
     todoForm: S.DEFAULT_TODO_FORM(),
     chat: S.DEFAULT_CHAT(),
     activeFile: null,
+    pendingEditAction: null,
     dirty: false
   };
 

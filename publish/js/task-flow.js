@@ -7,6 +7,12 @@
     return (S.state.taskChecklist || []).filter(function (it) { return it.file; }).map(function (it) { return it.file; });
   }
 
+  function editableFiles() {
+    var out = taskFiles();
+    if (S.listProjectFiles) out = out.concat(S.listProjectFiles());
+    return out.filter(function (f, i, a) { return f && a.indexOf(f) === i; });
+  }
+
   function inTaskList(file) {
     var f = norm(file);
     return taskFiles().indexOf(f) >= 0;
@@ -36,6 +42,7 @@
       '不要保留与当前角色设定冲突的旧姓名、旧性别、旧关系；玩家统一用 {{user}}。'
     ].join('\n');
   }
+  S.buildTaskPrompt = taskPrompt;
 
   function parseChecklistMarkdown(text) {
     var src = String(text || '');
@@ -88,11 +95,14 @@
     var direct = workspaceReply(raw);
     if (direct) return { kind: 'direct', reply: direct };
     if (raw.indexOf('# DZMM 角色卡创作任务清单') === 0) {
+      S.state.pendingEditAction = null;
       if (S.setTaskChecklistFromMarkdown) S.setTaskChecklistFromMarkdown(raw);
       var first = S.getNextPendingTaskFile ? S.getNextPendingTaskFile() : '';
       if (S.beginTaskTurn) S.beginTaskTurn(first);
       return { kind: 'start_task', hidden: taskPrompt(first, false) };
     }
+    var pending = S.resolvePendingEditIntent ? S.resolvePendingEditIntent(raw) : null;
+    if (pending) return pending;
     if (continueLike(raw) && S.state.taskChecklist && S.state.taskChecklist.length) {
       var next = S.getNextPendingTaskFile ? S.getNextPendingTaskFile() : '';
       if (!next) return { kind: 'direct', reply: '当前任务清单没有下一个待写文件。需要修改某个文件时，请直接说文件名，例如“修改角色设定_主角.yaml”；如果只剩导出项，请直接使用导出 PNG。' };
@@ -105,17 +115,18 @@
   };
 
   S.taskDirectiveFromUser = function (text) {
-    if (!S.state.taskChecklist || !S.state.taskChecklist.length) return '';
     var t = String(text || '');
-    var hit = taskFiles().find(function (file) {
+    var hit = S.resolveMentionedWorkspaceFile ? S.resolveMentionedWorkspaceFile(t) : '';
+    if (!hit) hit = editableFiles().find(function (file) {
       var base = file.replace(/\.(ya?ml|md)$/i, '').replace(/^角色设定_/, '');
       return t.indexOf(file) >= 0 || (base && t.indexOf(base) >= 0);
     });
     if (!hit && /没(有)?(改|更新|写入)|不对|错了|重新|重写|哪来的|根据模板改|按模板改/.test(t)) {
       var active = S.state.activeFile || '';
-      if (active && inTaskList(active)) hit = active;
+      if (active && editableFiles().indexOf(active) >= 0) hit = active;
     }
     if (!hit) return '';
+    S.state.pendingEditAction = null;
     S.beginTaskTurn(hit, { force: true });
     return taskPrompt(hit, true);
   };
@@ -125,7 +136,7 @@
     var expected = S.currentTaskFile ? S.currentTaskFile() : '';
     var args = S.parseToolArgs ? S.parseToolArgs(call.name, call.raw) : {};
     var path = norm(args.path || '');
-    if (path && !inTaskList(path)) return '错误: `' + path + '` 不在当前任务清单输出文件中，不能写入。请只处理清单里的待办文件。';
+    if (path && !inTaskList(path) && !(S.state.taskExpectedForced && expected && path === expected)) return '错误: `' + path + '` 不在当前任务清单输出文件中，不能写入。请只处理清单里的待办文件。';
     if (!expected) return '错误: 当前任务清单没有待处理的输出文件，禁止继续写入；请总结已完成内容或等待用户新建任务。';
     if (path && path !== expected) return '错误: 当前任务锁定为 ' + expected + '，不能写入 ' + path + '。请改写当前任务文件。';
     return '';
