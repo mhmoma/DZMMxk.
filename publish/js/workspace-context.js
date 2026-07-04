@@ -72,6 +72,7 @@
     });
     var lines = [
       '【工作区】',
+      '事实规则：聊天历史只是线索；下列工作区文件和工具结果才是当前真实状态。',
       '路径：' + (snap.root || '作品/'),
       '当前文件：' + (S.state.activeFile || '无'),
       '文件：' + (snap.files.length ? snap.files.join('、') : '（空）'),
