@@ -118,6 +118,7 @@
       if (call.name !== 'write_file') return;
       var args = S.parseToolArgs('write_file', call.raw);
       if (!args.path) return;
+      if (!String(args.content || '').trim()) return;
       var key = S.normWsPath(args.path);
       if (cache[key] === args.content) return;
       cache[key] = args.content;
@@ -149,7 +150,7 @@
         if (partial) {
           var pName = S.normWsPath(partial[1].trim());
           var pBody = partial[2];
-          if (pName && cache[pName] !== pBody) {
+          if (pName && String(pBody || '').trim() && cache[pName] !== pBody) {
             cache[pName] = pBody;
             if (S.wsWrite(pName, pBody, { source: 'ai', streaming: true })) count++;
           }

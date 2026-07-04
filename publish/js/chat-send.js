@@ -57,6 +57,17 @@
     return msg;
   }
 
+  function shouldHideContinue(text) {
+    var t = String(text || '').trim();
+    if (!/^(继续|下一步|继续下一项)$/.test(t)) return false;
+    for (var i = S.state.chat.messages.length - 1; i >= 0; i--) {
+      var m = S.state.chat.messages[i];
+      if (m.hidden) continue;
+      return m.role === 'assistant' && /回复[“"]继续[”"]/.test(String(m.content || ''));
+    }
+    return false;
+  }
+
   S.sendChatMessage = async function (text) {
     if (!text || !String(text).trim()) return;
     if (S.state.chat.isGenerating) {
@@ -66,7 +77,12 @@
 
     if (S.flushActiveFile) S.flushActiveFile();
 
-    S.state.chat.messages.push({ role: 'user', content: String(text).trim() });
+    var hiddenContinue = shouldHideContinue(text);
+    S.state.chat.messages.push({
+      role: 'user',
+      content: hiddenContinue ? '继续下一项：请按任务清单处理下一个输出文件。' : String(text).trim(),
+      hidden: hiddenContinue
+    });
     S.state.chat.messages.push({ role: 'assistant', content: '', streaming: true });
     S.state.chat.isGenerating = true;
     S.state.chat.aborted = false;

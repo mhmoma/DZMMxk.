@@ -69,7 +69,14 @@
     }
     var tool = obj.tool || obj.name;
     if ((obj.mode === 'tool_call' || tool) && tool) {
-      calls.push({ name: String(tool), raw: JSON.stringify(obj.args || {}), structured: true });
+      var args = obj.args;
+      if (!args) {
+        args = {};
+        Object.keys(obj).forEach(function (k) {
+          if (['mode', 'tool', 'name', 'calls', 'tool_calls'].indexOf(k) < 0) args[k] = obj[k];
+        });
+      }
+      calls.push({ name: String(tool), raw: JSON.stringify(args || {}), structured: true });
     }
     return calls;
   }
