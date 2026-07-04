@@ -62,13 +62,22 @@
     if (signal && signal.aborted) throw new DOMException('Aborted', 'AbortError');
 
     var model = await S.resolveDzmmModel();
+    var delivered = '';
     await api.completions({
       model: model,
       messages: S.toDzmmMessages(messages),
       maxTokens: S.clampDzmmMaxTokens(apiSettings.maxTokens)
     }, function (chunk, done) {
       if (signal && signal.aborted) return;
-      onChunk(chunk || '', !!done);
+      var text = String(chunk || '');
+      var delta = text;
+      if (text && text.indexOf(delivered) === 0) {
+        delta = text.slice(delivered.length);
+        delivered = text;
+      } else if (text) {
+        delivered += text;
+      }
+      onChunk(delta, !!done);
     });
   };
 })(window.DzmmStudio);
