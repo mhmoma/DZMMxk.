@@ -42,6 +42,20 @@
     if (box) box.scrollTop = box.scrollHeight;
   }
 
+  function formatChatError(err) {
+    var msg = err && err.message ? err.message : '生成失败';
+    if (err && (err.code === 'SENSITIVE_CONTENT_DETECTED' || err.code === 'INVALID_REQUEST')) {
+      return '平台拒绝生成：请调整作品名称、题材或任务描述，降低敏感/露骨表达后重试。';
+    }
+    if (err && (err.code === 'RATE_LIMITED' || err.code === 'TIMEOUT' || err.code === 'NETWORK_ERROR')) {
+      return '平台暂时繁忙或网络超时，请稍后重试。';
+    }
+    if (err && (err.code === 'QUOTA_EXHAUSTED' || err.code === 'VIP_REQUIRED')) {
+      return '平台额度不足或需要会员权限，请检查账号额度。';
+    }
+    return msg;
+  }
+
   S.sendChatMessage = async function (text) {
     if (!text || !String(text).trim()) return;
     if (S.state.chat.isGenerating) {
@@ -76,7 +90,7 @@
           cur.content += '\n\n[已停止]';
         } else {
           console.error('chat failed:', err.code, err.message, err.stack);
-          cur.content += '\n\n[错误] ' + (err.message || '生成失败');
+          cur.content += '\n\n[错误] ' + formatChatError(err);
         }
         cur.streaming = false;
       }
