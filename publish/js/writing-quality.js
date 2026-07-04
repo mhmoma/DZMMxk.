@@ -104,6 +104,10 @@
 
   S.isTaskFileDone = function (file) {
     var body = S.wsRead ? S.wsRead(file) : '';
+    if ((!body || !body.trim()) && file === '玩家角色_{{user}}.yaml' && S.listProjectFiles) {
+      var alt = S.listProjectFiles().find(function (f) { return /^玩家角色_.*\.ya?ml$/i.test(f); });
+      if (alt && S.wsRead) body = S.wsRead(alt);
+    }
     if (!body || !body.trim()) return false;
     var q = S.assessFileQuality ? S.assessFileQuality(file, body) : { ok: body.trim().length >= 8 };
     return q.ok;
