@@ -60,7 +60,7 @@
   S.sendChatMessage = async function (text) {
     if (!text || !String(text).trim()) return;
     if (S.state.chat.isGenerating) {
-      alert('AI 正在生成，请先停止或等待完成');
+      S.uiAlert('AI 正在生成，请先停止或等待完成');
       return;
     }
 
@@ -111,12 +111,12 @@
 
   S.sendTaskFromTodo = function () {
     if (S.state.chat.isGenerating) {
-      alert('AI 正在生成，请先停止或等待完成');
+      S.uiAlert('AI 正在生成，请先停止或等待完成');
       return;
     }
     var form = S.collectTodoForm();
     if (!form.workName.trim()) {
-      alert('请填写作品名称');
+      S.uiAlert('请填写作品名称');
       return;
     }
     var md;
@@ -124,11 +124,11 @@
       md = S.buildTodoMarkdown(form);
     } catch (err) {
       console.error('buildTodoMarkdown failed:', err.message, err.stack);
-      alert('生成任务清单失败：' + (err.message || '未知错误'));
+      S.uiAlert('生成任务清单失败：' + (err.message || '未知错误'));
       return;
     }
     if (!md || !md.trim()) {
-      alert('任务清单为空');
+      S.uiAlert('任务清单为空');
       return;
     }
     S.state.todoForm = form;

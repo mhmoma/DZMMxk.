@@ -44,7 +44,7 @@
       var file = e.target.files[0];
       if (!file) return;
       S.importJsonFile(file, function (err) {
-        if (err) alert('导入失败');
+        if (err) S.uiAlert('导入失败');
         else S.renderAll();
       });
       e.target.value = '';
@@ -128,12 +128,16 @@
   };
 
   S.promptNewFile = function () {
-    var name = prompt('新建文件名（如 背景设定.yaml）');
-    if (!name || !name.trim()) return;
-    name = name.trim();
-    S.setProjectFile(name, '', { select: true, source: 'user' });
-    S.syncEditorFromFile(name, true);
-    if (els.editor) els.editor.focus();
+    S.uiPrompt('请输入新建文件名。', '', {
+      title: '新建文件',
+      placeholder: '例如 背景设定.yaml'
+    }).then(function (name) {
+      if (!name || !String(name).trim()) return;
+      name = String(name).trim();
+      S.setProjectFile(name, '', { select: true, source: 'user' });
+      S.syncEditorFromFile(name, true);
+      if (els.editor) els.editor.focus();
+    });
   };
 
   function esc(s) {

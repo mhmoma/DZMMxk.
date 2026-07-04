@@ -37,19 +37,21 @@
     if (S.state.chat && S.state.chat.isGenerating) S.stopChat();
   }
 
-  S.deleteWorkspaceFile = function (file) {
+  S.deleteWorkspaceFile = async function (file) {
     if (!file) return;
-    if (!confirm('删除工作区文件：' + file + '？')) return;
+    var ok = await S.uiConfirm('删除工作区文件：' + file + '？', '删除文件', { okText: '删除' });
+    if (!ok) return;
     clearTimeout(S._saveFileTimer);
     if (!S.wsDelete || !S.wsDelete(file, { source: 'user' })) {
-      alert('删除失败：文件不存在');
+      S.uiAlert('删除失败：文件不存在');
       return;
     }
     S.renderAll();
   };
 
-  S.clearCurrentProject = function () {
-    if (!confirm('清空当前项目的工作区文件和封面？')) return;
+  S.clearCurrentProject = async function () {
+    var ok = await S.uiConfirm('清空当前项目的工作区文件和封面？', '清当前项目', { okText: '清空' });
+    if (!ok) return;
     resetTransientState();
     var p = S.state.project;
     if (S.wsClear) S.wsClear({ source: 'user' });
@@ -61,8 +63,9 @@
     if (S.renderTaskChecklist) S.renderTaskChecklist();
   };
 
-  S.clearAllProjects = function () {
-    if (!confirm('清理所有本地项目数据？这会重置当前项目、对话记录和任务进度。')) return;
+  S.clearAllProjects = async function () {
+    var ok = await S.uiConfirm('清理所有本地项目数据？这会重置当前项目、对话记录和任务进度。', '清所有项目', { okText: '清理' });
+    if (!ok) return;
     resetTransientState();
     var fresh = S.DEFAULT_PROJECT();
     S.state.project = fresh;

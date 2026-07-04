@@ -69,8 +69,9 @@
     if (btnStop) btnStop.addEventListener('click', S.stopChat);
     if (btnGo) btnGo.addEventListener('click', S.continueChat);
     if (btnClear) {
-      btnClear.addEventListener('click', function () {
-        if (!confirm('清空对话记录？')) return;
+      btnClear.addEventListener('click', async function () {
+        var ok = await S.uiConfirm('清空对话记录？', '清空对话', { okText: '清空' });
+        if (!ok) return;
         S.state.chat.messages = [];
         S.saveChat();
         S.renderChat();

@@ -31,14 +31,15 @@
     downloadBlob(new Blob([yaml], { type: 'text/yaml' }), name + '.yaml');
   };
 
-  S.exportPng = function (skipValidate) {
+  S.exportPng = async function (skipValidate) {
     var v = S.validateProject(S.state.project);
     if (!skipValidate && !v.ok) {
-      alert('无法导出：\n' + v.errors.join('\n'));
+      S.uiAlert('无法导出：\n' + v.errors.join('\n'));
       return false;
     }
-    if (!skipValidate && v.warnings.length && !confirm('上架提示：\n' + v.warnings.join('\n') + '\n\n仍要导出 PNG？')) {
-      return false;
+    if (!skipValidate && v.warnings.length) {
+      var ok = await S.uiConfirm('上架提示：\n' + v.warnings.join('\n') + '\n\n仍要导出 PNG？', '导出 PNG', { okText: '继续导出' });
+      if (!ok) return false;
     }
     try {
       var card = S.buildCard(S.state.project);
@@ -48,7 +49,7 @@
       return true;
     } catch (err) {
       console.error('PNG export failed:', err.message, err.stack);
-      alert('PNG 导出失败：' + err.message);
+      S.uiAlert('PNG 导出失败：' + err.message);
       return false;
     }
   };
