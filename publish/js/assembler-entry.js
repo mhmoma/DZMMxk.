@@ -68,19 +68,12 @@
     entry.extensions.display_index = index;
     entry.extensions.depth = cfg.depth !== undefined ? cfg.depth : 4;
     entry.extensions.role = cfg.role !== undefined ? cfg.role : 0;
-    if (hasKeys) {
-      entry.keys = cfg.keys;
-      entry.constant = false;
-      entry.selective = true;
-      entry.use_regex = cfg.use_regex !== false;
-    } else {
-      entry.keys = [];
-      entry.constant = cfg.constant !== false;
-      entry.selective = cfg.selective !== false;
-      entry.use_regex = cfg.use_regex !== false;
-      entry.extensions.useProbability = true;
-      entry.extensions.selectiveLogic = cfg.selectiveLogic || 0;
-    }
+    entry.keys = hasKeys ? cfg.keys : [];
+    entry.constant = cfg.constant !== false;
+    entry.selective = cfg.selective !== false;
+    entry.use_regex = cfg.use_regex !== false;
+    entry.extensions.useProbability = true;
+    entry.extensions.selectiveLogic = cfg.selectiveLogic || 0;
     return entry;
   };
 })(window.DzmmStudio);

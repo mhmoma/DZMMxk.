@@ -48,7 +48,8 @@
     var merged = Object.assign({}, base, saved, {
       meta: Object.assign({}, base.meta, saved.meta || {}),
       sections: Object.assign({}, base.sections, saved.sections || {}),
-      fields: Object.assign({}, base.fields, saved.fields || {})
+      fields: Object.assign({}, base.fields, saved.fields || {}),
+      bookSettings: Object.assign({}, base.bookSettings, saved.bookSettings || {})
     });
     if (!merged.characters) merged.characters = [];
     merged.characters = merged.characters.map(function (ch, i) {

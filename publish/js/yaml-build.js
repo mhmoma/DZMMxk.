@@ -116,7 +116,9 @@
         keys: ex.keys || []
       });
     });
-    return list;
+    return S.applyBookSettings ? list.map(function (cfg) {
+      return S.applyBookSettings(project, cfg);
+    }) : list;
   };
 
   S.yamlQuote = function (str) {
@@ -161,9 +163,9 @@
       lines.push('      insertion_order: ' + cfg.insertion_order);
       lines.push('      depth: ' + cfg.depth);
       lines.push('      role: ' + cfg.role);
+      lines.push('      constant: ' + (cfg.constant === false ? 'false' : 'true'));
       if (cfg.keys && cfg.keys.length) {
         lines.push('      keys: ' + JSON.stringify(cfg.keys));
-        lines.push('      constant: false');
       }
     });
 

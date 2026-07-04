@@ -36,6 +36,10 @@
     return d.innerHTML;
   }
 
+  function escAttr(s) {
+    return esc(s).replace(/"/g, '&quot;');
+  }
+
   S.renderPreview = function () {
     if (!els.root) return;
     if (S.flushActiveFile) S.flushActiveFile();
@@ -66,16 +70,18 @@
           : '<div class="cover-placeholder">暂无封面</div>') +
       '</div>';
 
-    if (!entries.length) {
+    var configs = [];
+    try {
+      configs = S.buildBookConfigs(project);
+    } catch (err2) {
+      console.error('preview buildBookConfigs failed:', err2.message);
+    }
+
+    if (!configs.length) {
       els.panes.worldbook.innerHTML = '<p class="empty-hint">还没有世界书条目。</p>';
     } else {
-      els.panes.worldbook.innerHTML = entries.map(function (e) {
-        return '<article class="wb-entry">' +
-          '<header><span class="wb-pos">' + esc(POS_LABEL[e.position] || e.position) + '</span>' +
-          '<h4>' + esc(e.comment) + ' · order ' + e.insertion_order + '</h4></header>' +
-          '<pre class="wb-body">' + esc(e.content.slice(0, 600)) + (e.content.length > 600 ? '...' : '') + '</pre>' +
-        '</article>';
-      }).join('');
+      els.panes.worldbook.innerHTML = configs.map(renderWorldbookEntry).join('');
+      bindWorldbookControls();
     }
 
     if (els.panes.yaml) els.panes.yaml.textContent = S.buildYamlString(project);
@@ -83,4 +89,37 @@
       ? JSON.stringify(card, null, 2)
       : JSON.stringify({ hint: '填写背景、规则或角色设定后可生成完整 JSON' }, null, 2);
   };
+
+  function renderWorldbookEntry(cfg, index) {
+    var key = S.bookSettingKey ? S.bookSettingKey(cfg) : (cfg.file || cfg.comment);
+    var keys = (cfg.keys || []).join(', ');
+    var constant = cfg.constant !== false;
+    return '<details class="wb-entry">' +
+      '<summary class="wb-summary">' +
+        '<span class="wb-caret">▶</span>' +
+        '<span class="wb-pos">' + esc(POS_LABEL[cfg.position] || cfg.position) + '</span>' +
+        '<strong>' + esc(cfg.comment) + '</strong>' +
+        '<span class="wb-meta">order ' + esc(cfg.insertion_order) + ' · ' + esc(String((cfg.text || '').length)) + ' 字</span>' +
+      '</summary>' +
+      '<div class="wb-controls">' +
+        '<label class="wb-toggle"><input type="checkbox" data-wb-field="constant" data-wb-key="' + escAttr(key) + '"' + (constant ? ' checked' : '') + '> 常驻</label>' +
+        '<label class="wb-keywords"><span>关键词</span><input data-wb-field="keys" data-wb-key="' + escAttr(key) + '" value="' + escAttr(keys) + '" placeholder="多个词用逗号分隔"></label>' +
+        '<span class="wb-help">' + (constant ? '当前会常驻注入；取消常驻后按关键词触发。' : '当前按关键词触发；无关键词时可能不会注入。') + '</span>' +
+      '</div>' +
+      '<pre class="wb-body">' + esc(cfg.text || '') + '</pre>' +
+    '</details>';
+  }
+
+  function bindWorldbookControls() {
+    els.panes.worldbook.querySelectorAll('[data-wb-field]').forEach(function (el) {
+      var field = el.getAttribute('data-wb-field');
+      var key = el.getAttribute('data-wb-key');
+      var eventName = field === 'keys' ? 'change' : 'change';
+      el.addEventListener(eventName, function () {
+        var patch = {};
+        patch[field] = field === 'constant' ? el.checked : S.splitBookKeys(el.value);
+        if (S.patchBookSetting) S.patchBookSetting(key, patch);
+      });
+    });
+  }
 })(window.DzmmStudio);

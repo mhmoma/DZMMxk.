@@ -62,6 +62,7 @@
       },
       characters: [],
       extraEntries: [],
+      bookSettings: {},
       fields: {
         system_prompt: '',
         post_history_instructions: '',

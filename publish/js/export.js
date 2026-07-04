@@ -82,18 +82,23 @@
     var data = card.data || card;
     var entries = (data.character_book && data.character_book.entries) || [];
     var files = {};
+    var bookSettings = {};
 
     entries.forEach(function (e) {
       if (!e.content) return;
       var c = (e.comment || '').toLowerCase();
-      if (c.indexOf('生成器') >= 0) files['生成器设定.yaml'] = e.content;
-      else if (c.indexOf('背景') >= 0) files['背景设定.yaml'] = e.content;
-      else if (c.indexOf('规则') >= 0 || c.indexOf('rule') >= 0) files['规则.yaml'] = e.content;
-      else if (c.indexOf('对话补充') >= 0) files['对话示例.md'] = e.content;
+      var fname = '';
+      if (c.indexOf('生成器') >= 0) fname = '生成器设定.yaml';
+      else if (c.indexOf('背景') >= 0) fname = '背景设定.yaml';
+      else if (c.indexOf('规则') >= 0 || c.indexOf('rule') >= 0) fname = '规则.yaml';
+      else if (c.indexOf('对话补充') >= 0) fname = '对话示例.md';
       else if (c.indexOf('角色') >= 0) {
         var slot = (e.comment || '主角').replace('角色设定_', '').replace('角色设定', '主角') || '主角';
-        files['角色设定_' + slot + '.yaml'] = e.content;
+        fname = '角色设定_' + slot + '.yaml';
       }
+      if (!fname) fname = (e.comment || '世界书条目') + '.yaml';
+      files[fname] = e.content;
+      bookSettings[fname] = { constant: e.constant !== false, keys: Array.isArray(e.keys) ? e.keys : [] };
     });
     if (data.first_mes || card.first_mes) files['开场白.md'] = data.first_mes || card.first_mes;
     if (data.scenario || card.scenario) files['情景.yaml'] = data.scenario || card.scenario;
@@ -113,6 +118,7 @@
       sections: S.DEFAULT_PROJECT().sections,
       characters: [],
       extraEntries: [],
+      bookSettings: bookSettings,
       fields: {
         system_prompt: data.system_prompt || '',
         post_history_instructions: data.post_history_instructions || '',
