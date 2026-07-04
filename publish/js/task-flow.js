@@ -7,6 +7,11 @@
     return (S.state.taskChecklist || []).filter(function (it) { return it.file; }).map(function (it) { return it.file; });
   }
 
+  function inTaskList(file) {
+    var f = norm(file);
+    return taskFiles().indexOf(f) >= 0;
+  }
+
   S.beginTaskTurn = function (file, opts) {
     opts = opts || {};
     S.state.taskTurnActive = true;
@@ -22,6 +27,7 @@
   S.currentTaskFile = function () {
     var f = S.state.taskExpectedFile || '';
     if (f && S.state.taskExpectedForced) return f;
+    if (f && !inTaskList(f)) return '';
     if (f && (!S.isTaskFileDone || !S.isTaskFileDone(f))) return f;
     return S.getNextPendingTaskFile ? S.getNextPendingTaskFile() : '';
   };
@@ -41,9 +47,10 @@
   S.taskToolGuard = function (call) {
     if (!S.isTaskTurn || !S.isTaskTurn() || !S.isMutatingTool || !S.isMutatingTool(call.name)) return '';
     var expected = S.currentTaskFile ? S.currentTaskFile() : '';
-    if (!expected) return '';
     var args = S.parseToolArgs ? S.parseToolArgs(call.name, call.raw) : {};
     var path = norm(args.path || '');
+    if (path && !inTaskList(path)) return '错误: `' + path + '` 不在当前任务清单输出文件中，不能写入。请只处理清单里的待办文件。';
+    if (!expected) return '错误: 当前任务清单没有待处理的输出文件，禁止继续写入；请总结已完成内容或等待用户新建任务。';
     if (path && path !== expected) return '错误: 当前任务锁定为 ' + expected + '，不能写入 ' + path + '。请改写当前任务文件。';
     return '';
   };

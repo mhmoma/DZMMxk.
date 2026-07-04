@@ -5,14 +5,12 @@
       isGenerating: false
     });
   };
-
   S.loadChatState = async function () {
     var saved = await S._kvGet(S.CHAT_STORAGE_KEY);
     var chat = Object.assign(S.DEFAULT_CHAT(), saved || {});
     chat.isGenerating = false;
     S.state.chat = chat;
   };
-
   S.stopChat = function () {
     S.state.chat.aborted = true;
     if (S.abortChatStream) S.abortChatStream();
@@ -29,19 +27,16 @@
     S.updateChatButtons();
     S.saveChat();
   };
-
   S.continueChat = function () {
     if (S.state.chat.isGenerating) return;
     S.sendChatMessage('继续');
   };
-
   function scrollChatIntoView() {
     var panel = document.getElementById('chatPanel');
     if (panel) panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     var box = document.getElementById('chatMessages');
     if (box) box.scrollTop = box.scrollHeight;
   }
-
   function formatChatError(err) {
     var msg = err && err.message ? err.message : '生成失败';
     var rejected = msg.indexOf('拒绝生成') >= 0 || msg.indexOf('调整后重试') >= 0;
@@ -56,7 +51,6 @@
     }
     return msg;
   }
-
   function shouldHideContinue(text) {
     var t = String(text || '').trim();
     if (!/^(继续|下一步|继续下一项)$/.test(t)) return false;
@@ -67,27 +61,34 @@
     }
     return false;
   }
-
   function partialContinueText(text) {
     var t = String(text || '').trim();
     if (!/^(继续|继续写|续写|接着写)$/.test(t) || !S.hasPartialDraft || !S.hasPartialDraft()) return '';
     var d = S.consumePartialDraft();
     return '继续刚才被截断的文件 `' + d.file + '`。请只输出 append_file 工具调用，把后续正文追加到该文件；不要重写已存在内容。';
   }
-
   S.sendChatMessage = async function (text) {
     if (!text || !String(text).trim()) return;
     if (S.state.chat.isGenerating) {
       S.uiAlert('AI 正在生成，请先停止或等待完成');
       return;
     }
-
     if (S.flushActiveFile) S.flushActiveFile();
-
     var partialText = partialContinueText(text);
     var hiddenContinue = !partialText && shouldHideContinue(text);
     var nextFile = hiddenContinue && S.getNextPendingTaskFile ? S.getNextPendingTaskFile() : '';
     var taskListText = !partialText && !hiddenContinue && String(text).trim().indexOf('# DZMM 角色卡创作任务清单') === 0;
+    if (hiddenContinue && !nextFile && S.state.taskChecklist && S.state.taskChecklist.length) {
+      S.state.chat.messages.push({ role: 'user', content: String(text).trim() });
+      S.state.chat.messages.push({
+        role: 'assistant',
+        content: '当前任务清单没有下一个待写文件。需要修改某个文件时，请直接说文件名，例如“修改角色设定_主角.yaml”；如果只剩导出项，请直接使用导出 PNG。',
+        streaming: false
+      });
+      S.renderChat();
+      S.saveChat();
+      return;
+    }
     if (hiddenContinue && S.beginTaskTurn) S.beginTaskTurn(nextFile);
     if (taskListText && S.beginTaskTurn) {
       nextFile = S.getNextPendingTaskFile ? S.getNextPendingTaskFile() : '';
@@ -122,11 +123,9 @@
     S.renderChat();
     S.updateChatButtons();
     scrollChatIntoView();
-
     var assistantIdx = S.state.chat.messages.length - 1;
     var statusEl = document.getElementById('chatStatus');
     if (statusEl) statusEl.setAttribute('data-state', 'busy');
-
     try {
       await S.streamChatToAssistant(assistantIdx, abortCtrl.signal);
       if (!S.state.chat.aborted) await S.runAgentLoop(assistantIdx);
@@ -155,7 +154,6 @@
       if (statusEl && !S.state.chat.isGenerating) statusEl.setAttribute('data-state', 'idle');
     }
   };
-
   S.sendTaskFromTodo = function () {
     if (S.state.chat.isGenerating) {
       S.uiAlert('AI 正在生成，请先停止或等待完成');
@@ -187,7 +185,6 @@
     S.saveChat();
     S.sendChatMessage(md);
   };
-
   S.bindTodoSend = function () {
     var btn = document.getElementById('btnTodoSend');
     if (!btn || btn._todoBound) return;

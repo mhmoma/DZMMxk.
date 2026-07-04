@@ -101,7 +101,6 @@
     }
     return '';
   };
-
   S.buildTaskToolRetryPrompt = function () {
     var file = S.getNextPendingTaskFile ? S.getNextPendingTaskFile() : '';
     return [
