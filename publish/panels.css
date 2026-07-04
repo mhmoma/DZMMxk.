@@ -227,6 +227,7 @@
   display: flex;
   flex-direction: column;
   min-height: 0;
+  position: relative;
 }
 
 .chat-head-minimal h2 {
@@ -258,6 +259,78 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+.chat-task-bar {
+  position: absolute;
+  top: 48px;
+  right: 12px;
+  z-index: 20;
+  width: min(240px, calc(100% - 24px));
+  max-height: min(320px, calc(100% - 128px));
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: rgba(17, 24, 39, 0.94);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(10px);
+}
+
+.chat-task-bar.is-dragging {
+  cursor: grabbing;
+  user-select: none;
+}
+
+.task-check-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  background: rgba(17, 24, 39, 0.98);
+  cursor: grab;
+  touch-action: none;
+}
+
+.task-check-head span:first-child {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.task-check-meta {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.task-check-list {
+  list-style: none;
+  margin: 0;
+  padding: 6px;
+}
+
+.task-check-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 6px;
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.task-check-item.done {
+  color: var(--text-muted);
+}
+
+.task-check-box {
+  width: 16px;
+  flex: 0 0 16px;
+  color: var(--accent);
+  text-align: center;
 }
 
 .chat-empty {
@@ -402,4 +475,3 @@
 .settings-status.error {
   color: var(--danger);
 }
-

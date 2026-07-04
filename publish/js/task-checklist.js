@@ -1,5 +1,6 @@
 (function (S) {
   S.TASK_CHECKLIST_KEY = 'dzmm_studio_task_checklist_v1';
+  S.TASK_CHECKLIST_POS_KEY = 'dzmm_studio_task_checklist_pos_v1';
 
   S.buildChecklistFromForm = function (form) {
     var w = form.workName || '作品名称';
@@ -79,6 +80,7 @@
     });
     html += '</ul>';
     box.innerHTML = html;
+    S.bindTaskChecklistDrag();
   };
 
   function esc(s) {
@@ -94,5 +96,64 @@
     }
     S.syncTaskChecklist();
     S.renderTaskChecklist();
+    S.restoreTaskChecklistPosition();
+  };
+
+  function clamp(n, min, max) {
+    return Math.max(min, Math.min(max, n));
+  }
+
+  S.restoreTaskChecklistPosition = async function () {
+    var box = document.getElementById('chatTaskChecklist');
+    if (!box) return;
+    var pos = await S._kvGet(S.TASK_CHECKLIST_POS_KEY);
+    if (!pos || typeof pos !== 'object') return;
+    box.style.left = pos.left + 'px';
+    box.style.top = pos.top + 'px';
+    box.style.right = 'auto';
+  };
+
+  S.bindTaskChecklistDrag = function () {
+    var box = document.getElementById('chatTaskChecklist');
+    if (!box || box._dragBound) return;
+    box._dragBound = true;
+    box.addEventListener('pointerdown', function (e) {
+      var head = e.target.closest('.task-check-head');
+      if (!head) return;
+      var panel = document.getElementById('chatPanel');
+      if (!panel) return;
+      e.preventDefault();
+      box.setPointerCapture(e.pointerId);
+      box.classList.add('is-dragging');
+      var panelRect = panel.getBoundingClientRect();
+      var boxRect = box.getBoundingClientRect();
+      var offsetX = e.clientX - boxRect.left;
+      var offsetY = e.clientY - boxRect.top;
+
+      function move(ev) {
+        var maxLeft = panel.clientWidth - box.offsetWidth - 8;
+        var maxTop = panel.clientHeight - box.offsetHeight - 8;
+        var left = clamp(ev.clientX - panelRect.left - offsetX, 8, Math.max(8, maxLeft));
+        var top = clamp(ev.clientY - panelRect.top - offsetY, 8, Math.max(8, maxTop));
+        box.style.left = left + 'px';
+        box.style.top = top + 'px';
+        box.style.right = 'auto';
+      }
+
+      function up() {
+        box.classList.remove('is-dragging');
+        box.removeEventListener('pointermove', move);
+        box.removeEventListener('pointerup', up);
+        box.removeEventListener('pointercancel', up);
+        S._kvPut(S.TASK_CHECKLIST_POS_KEY, {
+          left: parseInt(box.style.left, 10) || 8,
+          top: parseInt(box.style.top, 10) || 8
+        });
+      }
+
+      box.addEventListener('pointermove', move);
+      box.addEventListener('pointerup', up);
+      box.addEventListener('pointercancel', up);
+    });
   };
 })(window.DzmmStudio);
