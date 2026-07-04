@@ -92,6 +92,39 @@
     return blocks;
   }
 
+  function contentBlocks(text) {
+    var blocks = [];
+    String(text || '').replace(/```(?!json\b)(?:ya?ml|md|markdown|text)?\s*\n([\s\S]*?)```/gi, function (_, body) {
+      body = String(body || '').trim();
+      if (body.length >= 20) blocks.push(body);
+      return '';
+    });
+    return blocks;
+  }
+
+  function mentionedFile(text) {
+    var src = String(text || '');
+    if (S.isTaskTurn && S.isTaskTurn() && S.currentTaskFile && S.currentTaskFile()) return S.currentTaskFile();
+    var files = [];
+    if (S.listProjectFiles) files = files.concat(S.listProjectFiles());
+    if (S.state.taskChecklist) {
+      S.state.taskChecklist.forEach(function (it) { if (it.file) files.push(it.file); });
+    }
+    files = files.filter(function (f, i, a) { return f && a.indexOf(f) === i && src.indexOf(f) >= 0; });
+    if (S.currentTaskFile && S.currentTaskFile() && files.indexOf(S.currentTaskFile()) >= 0) return S.currentTaskFile();
+    return files.length === 1 ? files[0] : '';
+  }
+
+  S.inferFencedWriteCalls = function (text) {
+    var src = String(text || '');
+    if (!/写入|更新|覆盖|修改|精简|重写|创建|保存到工作区/.test(src)) return [];
+    var blocks = contentBlocks(src);
+    if (blocks.length !== 1) return [];
+    var file = mentionedFile(src);
+    if (!file) return [];
+    return [{ name: 'write_file', raw: 'path: ' + file + '\n---\n' + blocks[0], inferred: true }];
+  };
+
   S.parseStructuredToolCalls = function (text) {
     var src = String(text || '').trim();
     var calls = [];
@@ -112,7 +145,9 @@
     if (structured.length) return structured;
     var calls = S.parseToolCalls ? S.parseToolCalls(text) : [];
     if (calls.length) return calls;
-    return S.parsePartialToolCalls ? S.parsePartialToolCalls(text) : [];
+    calls = S.parsePartialToolCalls ? S.parsePartialToolCalls(text) : [];
+    if (calls.length) return calls;
+    return S.inferFencedWriteCalls ? S.inferFencedWriteCalls(text) : [];
   };
 
   S.isMutatingTool = function (name) {

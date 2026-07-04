@@ -37,13 +37,38 @@
 
   S.buildWorkspaceContext = function () {
     var snap = S.wsSnapshot ? S.wsSnapshot() : { root: '', files: S.listProjectFiles() };
+    var tokens = S.cardTokenStats ? S.cardTokenStats(S.state.project) : null;
     var lines = [
       '【工作区】',
       '路径：' + (snap.root || '作品/'),
       '当前文件：' + (S.state.activeFile || '无'),
-      '文件：' + (snap.files.length ? snap.files.join('、') : '（空）')
-    ];
+      '文件：' + (snap.files.length ? snap.files.join('、') : '（空）'),
+      tokens ? '角色卡总Token估算：' + tokens.total + '（字段 ' + tokens.fields + '，世界书 ' + tokens.book + '）' : ''
+    ].filter(Boolean);
     return lines.join('\n');
+  };
+
+  function estimateTokens(text) {
+    var s = String(text || '');
+    var cjk = (s.match(/[\u3400-\u9fff\uf900-\ufaff\u3040-\u30ff\uac00-\ud7af]/g) || []).length;
+    var rest = s.replace(/[\u3400-\u9fff\uf900-\ufaff\u3040-\u30ff\uac00-\ud7af]/g, ' ');
+    var latin = 0;
+    (rest.match(/[A-Za-z0-9_]+/g) || []).forEach(function (w) { latin += Math.max(1, Math.ceil(w.length / 4)); });
+    return cjk + latin + rest.replace(/[A-Za-z0-9_\s]/g, '').length;
+  }
+
+  S.cardTokenStats = function (project) {
+    var data = {};
+    try { data = (S.buildCard(project, { allowEmpty: true }) || {}).data || {}; } catch (_) { data = {}; }
+    var entries = (data.character_book && data.character_book.entries) || [];
+    var fieldText = [
+      data.name, data.description, data.personality, data.scenario, data.first_mes,
+      data.mes_example, data.creator_notes, data.system_prompt, data.post_history_instructions
+    ].join('\n');
+    var bookText = entries.map(function (e) { return e.content || ''; }).join('\n');
+    var fields = estimateTokens(fieldText);
+    var book = estimateTokens(bookText);
+    return { fields: fields, book: book, total: fields + book };
   };
 
   S.buildProjectSnapshot = function () {
