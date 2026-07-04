@@ -1,0 +1,143 @@
+(function (S) {
+  function cardTypeLabel(v) {
+    return S.CARD_TYPE_LABELS[v] || v;
+  }
+
+  function todayStr() {
+    return new Date().toISOString().split('T')[0];
+  }
+
+  function getCharNames(form) {
+    var names = form.characters.map(function (c) { return (c.name || '').trim(); }).filter(Boolean);
+    return names.length ? names : ['主角'];
+  }
+
+  S.buildTodoMarkdown = function (form) {
+    var w = form.workName || '作品名称';
+    var cardType = form.cardType;
+    var creator = form.creator || '';
+    var needBackground = form.needBackground;
+    var needCharacter = form.needCharacter !== false;
+    var needOpening = form.needOpening;
+    var needScenario = form.needScenario;
+    var needDialogue = form.needDialogue;
+    var charNames = getCharNames(form);
+    var md = '# DZMM 角色卡创作任务清单\n\n';
+
+    md += '## 基本信息\n\n**作品名称：** ' + w + '\n\n';
+    md += '**卡片类型：** ' + cardTypeLabel(cardType) + ' (`' + cardType + '`)\n\n';
+    md += '**题材/风格：** ' + (form.workType || '_[待填写]_') + '\n\n';
+    md += '**创作者：** ' + (creator || '_[待填写]_') + '\n\n---\n\n';
+    md += '## 创作任务清单\n\n';
+
+    if (needBackground) {
+      md += '### ✅ 第一步：背景 / 世界观\n\n**输出文件：** `背景设定.yaml`\n\n';
+      if (form.backgroundOutline) {
+        md += '```\n' + form.backgroundOutline + '\n```\n\n';
+      } else {
+        md += '- 时代：' + (form.bgEra || '_[待填写]_') + '\n';
+        md += '- 地点：' + (form.bgLocation || '_[待填写]_') + '\n\n';
+        if (form.bgDescription) md += '```\n' + form.bgDescription + '\n```\n\n';
+        if (form.bgSpecialRules) md += '特殊规则：\n```\n' + form.bgSpecialRules + '\n```\n\n';
+      }
+      md += cardType === 'rpg'
+        ? '**参考模板：** `基础模板/Z.1.RPG世界观模板.md`\n\n'
+        : '**参考模板：** `基础模板/Z.1.RPG世界观模板.md`（按需删减）\n\n';
+      md += '---\n\n';
+    }
+
+    if (cardType === 'generator') {
+      md += '### ✅ 生成器设定\n\n**输出文件：** `生成器设定.yaml`\n\n';
+      md += '**参考模板：** `基础模板/Z.2.生成器模板.md`\n\n---\n\n';
+    } else if (needCharacter) {
+      md += '### ✅ 第二步：角色设定\n\n**角色数量：** ' + form.characters.length + '\n\n';
+      form.characters.forEach(function (ch, index) {
+        var name = ch.name || ('角色' + (index + 1));
+        md += '#### ' + name + '（' + (ch.role || '主角') + '）\n\n';
+        md += '**输出文件：** `角色设定_' + name + '.yaml`\n\n';
+        md += ch.outline ? '```\n' + ch.outline + '\n```\n\n' : '_[待填写]_\n\n';
+      });
+      md += cardType === 'multi'
+        ? '**参考模板：** `基础模板/Z.2.多人角色模板.md`\n\n'
+        : '**参考模板：** `基础模板/Z.2.单人角色模板.md`\n\n';
+      md += '---\n\n';
+    }
+
+    md += '### ✅ 规则 Rule（必填）\n\n**输出文件：** `规则.yaml`\n\n**须包含的规则项：**\n';
+    if (form.ruleNoUser) md += '- [x] 防抢话\n';
+    if (form.ruleThirdPerson) md += '- [x] 第三人称 + {{user}}\n';
+    if (form.ruleSlowPace) md += '- [x] 放慢情节\n';
+    if (form.ruleColloquial) md += '- [x] 口语化对白\n';
+    if (form.ruleMultiChar) md += '- [x] 多角色/旁白说明\n';
+    md += '\n';
+    if (form.rulesCustom) md += '**自定义：**\n```\n' + form.rulesCustom + '\n```\n\n';
+    md += '**参考模板：** `基础模板/Z.6.规则模板.md`\n\n---\n\n';
+
+    md += '### ✅ 世界书配置（character_book）\n\n';
+    md += '打包时写入 `data.character_book`，DZMM 导入后设定显示在**世界书**栏（`description` 留空）。\n\n';
+    md += '> `build-card.js` 自动处理条目格式与 PNG 嵌入（`chara` + `ccv3` 完整 v3）。\n\n';
+    md += '**条目映射（自动生成到 yaml）：**\n\n';
+    if (needBackground) md += '- `背景设定.yaml` → before_char\n';
+    md += '- `规则.yaml` → before_char\n';
+    if (cardType === 'generator') md += '- `生成器设定.yaml` → before_char\n';
+    if (needCharacter) charNames.forEach(function (n) { md += '- `角色设定_' + n + '.yaml` → after_char\n'; });
+    if (needDialogue) md += '- `对话示例.md` → after_char（对话补充条目）\n';
+    md += '\n**参考模板：** `基础模板/Z.8.世界书条目.md`\n\n---\n\n';
+
+    if (needOpening) {
+      md += '### ✅ 开场白\n\n**输出文件：** `开场白.md` → 映射 `first_mes`\n\n';
+      md += '**目标篇幅：** ' + (form.openingLength || '500-800字') + '\n\n';
+      if (form.openingOutline) md += '```\n' + form.openingOutline + '\n```\n\n';
+      md += '**参考模板：** `基础模板/Z.3.开场白.md`\n\n---\n\n';
+    }
+    if (needScenario) {
+      md += '### ✅ 情景 Scenario\n\n**输出文件：** `情景.yaml` → 映射 `scenario`\n\n';
+      if (form.scenarioOutline) md += '```\n' + form.scenarioOutline + '\n```\n\n';
+      md += '---\n\n';
+    }
+    if (needDialogue) {
+      md += '### ✅ 对话示例\n\n**输出文件：** `对话示例.md` → 映射 `mes_example`\n\n';
+      if (form.dialogueScenes) md += '**场景：** ' + form.dialogueScenes + '\n\n';
+      md += '**参考模板：** `基础模板/Z.4.对话示例.md`\n\n---\n\n';
+    }
+
+    md += '### ✅ 创作者注释\n\n**输出文件：** `创作者注释.md` → 映射 `creator_notes`（上架展示，≥20字）\n\n';
+    if (form.creatorNotesOutline) md += '```\n' + form.creatorNotesOutline + '\n```\n\n';
+    md += '**参考模板：** `基础模板/Z.7.创作者注释.md`\n\n---\n\n';
+
+    if (form.extraRequirements && form.extraRequirements.trim()) {
+      md += '## 额外需求\n\n```\n' + form.extraRequirements.trim() + '\n```\n\n---\n\n';
+    }
+
+    md += '## 📦 DZMM 打包说明\n\n在**本目录根**创建 `' + w + '.yaml`：\n\n```yaml\n';
+    md += 'name: ' + w + '\ncreator: "' + creator + '"\ncharacter_version: "1.0"\ncard_type: ' + cardType + '\n\nfields:\n';
+    md += '  description: ""\n  personality: ""\n';
+    md += '  scenario: ' + (needScenario ? '作品/' + w + '/情景.yaml' : '""') + '\n';
+    md += '  first_mes: ' + (needOpening ? '作品/' + w + '/开场白.md' : '""') + '\n';
+    md += '  mes_example: ' + (needDialogue ? '作品/' + w + '/对话示例.md' : '""') + '\n';
+    md += '  creator_notes: 作品/' + w + '/创作者注释.md\n  system_prompt: ""\n  post_history_instructions: ""\n\n';
+    md += '# DZMM：设定全部进 character_book，description 打包时留空\n';
+    S.buildCharacterBookYamlLines(w, cardType, needBackground, needCharacter, charNames, needDialogue).forEach(function (line) {
+      md += line + '\n';
+    });
+    md += '```\n\n**导入说明：** 导入 `dist/' + w + '.png`；检查世界书有条目、详细描述为空。标题宜短且隐晦。\n\n';
+    md += '```bash\n# 网页工作室等效：顶栏「导出 PNG 上架」（无需命令行）\n';
+    md += 'npm install\nnode build-card.js ' + w + '.yaml --png --cover 作品/' + w + '/assets/cover.png\n';
+    md += '# 输出: dist/' + w + '.png\n```\n\n';
+    md += '## 版本记录\n\n**v1.0** - ' + todayStr() + ' - 由 DZMM 任务清单生成器创建\n';
+    return md;
+  };
+
+  S.syncTodoFormToProject = function (form) {
+    S.setProject(Object.assign({}, S.state.project, {
+      meta: {
+        name: form.workName || '未命名作品',
+        creator: form.creator || '',
+        characterVersion: '1.0',
+        cardType: form.cardType,
+        tags: S.state.project.meta.tags || '',
+        talkativeness: S.state.project.meta.talkativeness || '0.5'
+      }
+    }), 'meta');
+  };
+})(window.DzmmStudio);

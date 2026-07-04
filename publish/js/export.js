@@ -1,0 +1,127 @@
+(function (S) {
+  function downloadBlob(blob, filename) {
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  }
+
+  function safeName(name) {
+    return (name || 'card').replace(/[\\/:*?"<>|]/g, '_');
+  }
+
+  function collectSourceFiles() {
+    var base = S.wsRoot ? S.wsRoot() : S.workDir(S.state.project.meta.name);
+    return S.listProjectFiles().map(function (fname) {
+      return { path: base + fname, content: S.getFile(null, fname) };
+    });
+  }
+
+  S.exportJson = function () {
+    var card = S.buildCard(S.state.project);
+    var name = safeName(card.name);
+    downloadBlob(new Blob([JSON.stringify(card, null, 2)], { type: 'application/json' }), name + '.json');
+  };
+
+  S.exportYaml = function () {
+    var name = safeName(S.state.project.meta.name);
+    var yaml = S.buildYamlString(S.state.project);
+    downloadBlob(new Blob([yaml], { type: 'text/yaml' }), name + '.yaml');
+  };
+
+  S.exportPng = function (skipValidate) {
+    var v = S.validateProject(S.state.project);
+    if (!skipValidate && !v.ok) {
+      alert('无法导出：\n' + v.errors.join('\n'));
+      return false;
+    }
+    if (!skipValidate && v.warnings.length && !confirm('上架提示：\n' + v.warnings.join('\n') + '\n\n仍要导出 PNG？')) {
+      return false;
+    }
+    try {
+      var card = S.buildCard(S.state.project);
+      var coverBuf = S.getCoverBuffer(S.state.project);
+      var outBuf = S.embedCardInPng(coverBuf, card);
+      downloadBlob(new Blob([outBuf], { type: 'image/png' }), safeName(card.name) + '.png');
+      return true;
+    } catch (err) {
+      console.error('PNG export failed:', err.message, err.stack);
+      alert('PNG 导出失败：' + err.message);
+      return false;
+    }
+  };
+
+  S.exportProjectZip = function () {
+    var project = S.state.project;
+    var name = safeName(project.meta.name);
+    var card = S.buildCard(project);
+    var files = collectSourceFiles();
+    files.push({ path: name + '.yaml', content: S.buildYamlString(project) });
+    files.push({ path: 'dist/' + name + '.json', content: JSON.stringify(card, null, 2) });
+    downloadBlob(new Blob([S.createZip(files)], { type: 'application/zip' }), name + '_project.zip');
+  };
+
+  S.importJsonFile = function (file, onDone) {
+    var reader = new FileReader();
+    reader.onload = function () {
+      try {
+        S.importFromCard(JSON.parse(reader.result));
+        if (onDone) onDone(null);
+      } catch (err) {
+        console.error('JSON import failed:', err.message, err.stack);
+        if (onDone) onDone(err);
+      }
+    };
+    reader.readAsText(file);
+  };
+
+  S.importFromCard = function (card) {
+    var data = card.data || card;
+    var entries = (data.character_book && data.character_book.entries) || [];
+    var files = {};
+
+    entries.forEach(function (e) {
+      if (!e.content) return;
+      var c = (e.comment || '').toLowerCase();
+      if (c.indexOf('生成器') >= 0) files['生成器设定.yaml'] = e.content;
+      else if (c.indexOf('背景') >= 0) files['背景设定.yaml'] = e.content;
+      else if (c.indexOf('规则') >= 0 || c.indexOf('rule') >= 0) files['规则.yaml'] = e.content;
+      else if (c.indexOf('对话补充') >= 0) files['对话示例.md'] = e.content;
+      else if (c.indexOf('角色') >= 0) {
+        var slot = (e.comment || '主角').replace('角色设定_', '').replace('角色设定', '主角') || '主角';
+        files['角色设定_' + slot + '.yaml'] = e.content;
+      }
+    });
+    if (data.first_mes || card.first_mes) files['开场白.md'] = data.first_mes || card.first_mes;
+    if (data.scenario || card.scenario) files['情景.yaml'] = data.scenario || card.scenario;
+    if (data.mes_example || card.mes_example) files['对话示例.md'] = data.mes_example || card.mes_example;
+    if (data.creator_notes || card.creatorcomment) files['创作者注释.md'] = data.creator_notes || card.creatorcomment;
+
+    var project = {
+      meta: {
+        name: data.name || card.name || '已导入作品',
+        creator: data.creator || '',
+        characterVersion: data.character_version || '1.0',
+        cardType: Object.keys(files).filter(function (k) { return k.indexOf('角色设定_') === 0; }).length > 1 ? 'multi' : 'single',
+        tags: (data.tags || []).join(', '),
+        talkativeness: (data.extensions && data.extensions.talkativeness) || '0.5'
+      },
+      files: files,
+      sections: S.DEFAULT_PROJECT().sections,
+      characters: [],
+      extraEntries: [],
+      fields: {
+        system_prompt: data.system_prompt || '',
+        post_history_instructions: data.post_history_instructions || '',
+        personality: data.personality || ''
+      },
+      coverDataUrl: S.state.project.coverDataUrl
+    };
+    S.migrateProjectToFiles(project);
+    if (S.wsInitFromProject) S.wsInitFromProject(project);
+    S.state.activeFile = S.listProjectFiles()[0] || null;
+    S.setProject(project, 'files');
+  };
+})(window.DzmmStudio);

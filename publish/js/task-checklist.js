@@ -1,0 +1,98 @@
+(function (S) {
+  S.TASK_CHECKLIST_KEY = 'dzmm_studio_task_checklist_v1';
+
+  S.buildChecklistFromForm = function (form) {
+    var w = form.workName || '作品名称';
+    var items = [];
+    if (form.needBackground) items.push({ file: '背景设定.yaml', label: '背景设定.yaml' });
+    if (form.cardType === 'generator') items.push({ file: '生成器设定.yaml', label: '生成器设定.yaml' });
+    if (form.needCharacter !== false) {
+      (form.characters || []).forEach(function (ch) {
+        var n = (ch.name || '').trim() || '主角';
+        items.push({ file: '角色设定_' + n + '.yaml', label: '角色设定_' + n + '.yaml' });
+      });
+      if (!items.some(function (it) { return it.file.indexOf('角色设定_') === 0; })) {
+        items.push({ file: '角色设定_主角.yaml', label: '角色设定_主角.yaml' });
+      }
+    }
+    items.push({ file: '规则.yaml', label: '规则.yaml' });
+    if (form.needOpening) items.push({ file: '开场白.md', label: '开场白.md' });
+    if (form.needScenario) items.push({ file: '情景.yaml', label: '情景.yaml' });
+    if (form.needDialogue) items.push({ file: '对话示例.md', label: '对话示例.md' });
+    items.push({ file: '创作者注释.md', label: '创作者注释.md' });
+    items.push({ virtual: 'yaml', label: w + '.yaml' });
+    items.push({ virtual: 'png', label: '导出 PNG 上架' });
+    return items.map(function (it) {
+      return { file: it.file || '', label: it.label, virtual: it.virtual || '', done: false };
+    });
+  };
+
+  S.setTaskChecklistFromForm = function (form) {
+    S.state.taskChecklist = S.buildChecklistFromForm(form);
+    S.saveTaskChecklist();
+    S.renderTaskChecklist();
+  };
+
+  S.saveTaskChecklist = function () {
+    if (!S.state.taskChecklist) return;
+    return S._kvPut(S.TASK_CHECKLIST_KEY, S.state.taskChecklist);
+  };
+
+  S.loadTaskChecklist = async function () {
+    var saved = await S._kvGet(S.TASK_CHECKLIST_KEY);
+    S.state.taskChecklist = Array.isArray(saved) ? saved : null;
+  };
+
+  S.syncTaskChecklist = function () {
+    var list = S.state.taskChecklist;
+    if (!list || !list.length) return;
+    list.forEach(function (item) {
+      if (item.virtual === 'yaml') {
+        item.done = S.validateProject(S.state.project).ok;
+        return;
+      }
+      if (item.virtual === 'png') return;
+      if (!item.file) return;
+      var body = S.wsRead ? S.wsRead(item.file) : '';
+      item.done = !!(body && body.trim().length >= 8);
+    });
+    S.saveTaskChecklist();
+  };
+
+  S.renderTaskChecklist = function () {
+    var box = document.getElementById('chatTaskChecklist');
+    if (!box) return;
+    var list = S.state.taskChecklist;
+    if (!list || !list.length) {
+      box.hidden = true;
+      box.innerHTML = '';
+      return;
+    }
+    box.hidden = false;
+    var done = list.filter(function (it) { return it.done; }).length;
+    var html = '<div class="task-check-head"><span>创作进度</span><span class="task-check-meta">' +
+      done + '/' + list.length + '</span></div><ul class="task-check-list">';
+    list.forEach(function (it) {
+      var cls = it.done ? 'done' : 'pending';
+      html += '<li class="task-check-item ' + cls + '"><span class="task-check-box">' +
+        (it.done ? '✓' : '○') + '</span><span>' + esc(it.label) + '</span></li>';
+    });
+    html += '</ul>';
+    box.innerHTML = html;
+  };
+
+  function esc(s) {
+    return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  }
+
+  S.initTaskChecklist = function () {
+    if (S.wsOnChange) {
+      S.wsOnChange(function () {
+        S.syncTaskChecklist();
+        S.renderTaskChecklist();
+      });
+    }
+    S.syncTaskChecklist();
+    S.renderTaskChecklist();
+  };
+})(window.DzmmStudio);

@@ -2,28 +2,210 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-  <title>My Game</title>
-  <link rel="stylesheet" href="style.css">
-  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
-  <script src="app.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content, user-scalable=no">
+  <title>DZMM 写卡工作室</title>
+  <link rel="stylesheet" href="./base.css">
+  <link rel="stylesheet" href="./layout.css">
+  <link rel="stylesheet" href="./panels.css">
+  <link rel="stylesheet" href="./forms.css">
 </head>
 <body>
-  <div class="container" x-data="app">
-    <div class="card" x-show="!ready">
-      <p>SDK 加载中...</p>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark">DZMM</span>
+      <span class="brand-title">写卡工作室</span>
     </div>
+    <div class="topbar-actions">
+      <label class="btn secondary file-btn">上传封面<input type="file" id="coverInput" accept="image/*" hidden></label>
+      <label class="btn secondary file-btn">导入 JSON<input type="file" id="importJson" accept=".json,application/json" hidden></label>
+      <button type="button" class="btn secondary" id="btnExportYaml">导出 YAML</button>
+      <button type="button" class="btn secondary" id="btnExportZip">导出工程包</button>
+      <button type="button" class="btn secondary" id="btnExportJson">导出 JSON</button>
+      <button type="button" class="btn primary" id="btnExportPng">导出 PNG 上架</button>
+      <button type="button" class="btn ghost settings-btn" id="btnSettings" title="设置">⚙ 设置</button>
+    </div>
+  </header>
 
-    <div class="card" x-show="ready" x-transition>
-      <div class="header" x-show="userName">
-        <template x-if="userAvatar">
-          <img :src="userAvatar" class="avatar" />
-        </template>
-        <span x-text="userName"></span>
+  <div id="settingsOverlay" class="settings-overlay" hidden>
+    <div class="settings-panel" role="dialog" aria-label="设置">
+      <div class="settings-head">
+        <h2>设置</h2>
+        <button type="button" class="btn ghost" id="btnSettingsClose">关闭</button>
       </div>
-      <h1>Hello World</h1>
-      <p class="hint">编辑 app.js 开始创作</p>
+      <div class="settings-body scroll-area">
+        <p class="settings-section-label">AI 接口</p>
+        <label class="field"><span>接口模式</span>
+          <select id="apiMode"><option value="openai">OpenAI 兼容</option><option value="dzmm">DZMM 平台</option></select>
+        </label>
+        <label class="field" id="dzmmModelField"><span>DZMM 模型</span><input id="apiModel" placeholder="平台内模型名"></label>
+        <div id="openaiApiFields">
+          <label class="field"><span>API 地址</span><input id="apiBaseUrl" placeholder="https://api.openai.com/v1"></label>
+          <label class="field"><span>API 密钥</span><input id="apiKey" type="password" autocomplete="off"></label>
+          <div class="settings-row">
+            <label class="field grow"><span>模型</span><select id="apiModelSelect"><option value="">拉取后选择</option></select></label>
+            <button type="button" class="btn secondary" id="btnFetchModels">拉取模型</button>
+          </div>
+          <div id="apiModelManualRow" hidden>
+            <label class="field"><span>手动模型</span><input id="apiModelManual" placeholder="gpt-4o-mini"></label>
+          </div>
+        </div>
+        <label class="field"><span>最大 Token</span><input id="apiMaxTokens" type="number" min="500" max="128000" step="100"></label>
+        <p class="settings-status" id="settingsStatus">本地调试请用支持 CORS 的 API 代理地址</p>
+      </div>
     </div>
   </div>
+
+  <main class="workspace workspace-4">
+    <section class="panel todo-panel" id="todoPanel">
+      <div class="panel-head">
+        <h2>任务填写</h2>
+        <button type="button" class="btn primary small" id="btnTodoSend">生成并发送</button>
+      </div>
+      <div class="panel-body scroll-area todo-form-body">
+        <label class="field"><span>作品名称</span><input id="todoWorkName" placeholder="作品名"></label>
+        <label class="field"><span>卡片类型</span>
+          <select id="todoCardType">
+            <option value="single">单人角色卡</option>
+            <option value="multi">多人角色卡</option>
+            <option value="rpg">RPG 世界观卡</option>
+            <option value="generator">生成器卡</option>
+          </select>
+        </label>
+        <label class="field"><span>创作者</span><input id="todoCreator"></label>
+        <label class="field"><span>题材风格</span><input id="todoWorkType" placeholder="古代、都市..."></label>
+        <div class="todo-checks">
+          <label><input type="checkbox" id="todoNeedBg" checked> 背景设定</label>
+          <label><input type="checkbox" id="todoNeedChar" checked> 角色设定</label>
+          <label><input type="checkbox" id="todoNeedOpening" checked> 开场白</label>
+          <label><input type="checkbox" id="todoNeedScenario"> 情景</label>
+          <label><input type="checkbox" id="todoNeedDialogue" checked> 对话示例</label>
+        </div>
+        <p class="section-label">规则（必填）</p>
+        <div class="todo-checks">
+          <label><input type="checkbox" id="todoRuleNoUser" checked> 防抢话</label>
+          <label><input type="checkbox" id="todoRuleThird" checked> 第三人称</label>
+          <label><input type="checkbox" id="todoRuleSlow" checked> 放慢情节</label>
+          <label><input type="checkbox" id="todoRuleColloq" checked> 口语化</label>
+          <label><input type="checkbox" id="todoRuleMulti" checked> 多角色说明</label>
+        </div>
+        <label class="field"><span>背景大纲</span><textarea id="todoBgOutline" rows="2" placeholder="简略：时代、地点、核心规则..."></textarea></label>
+        <label class="field inline"><span>时代</span><input id="todoBgEra" placeholder="可选"></label>
+        <label class="field inline"><span>地点</span><input id="todoBgLocation" placeholder="可选"></label>
+        <label class="field"><span>背景详述</span><textarea id="todoBgDesc" rows="2" placeholder="详细模式可选"></textarea></label>
+        <label class="field"><span>特殊规则</span><textarea id="todoBgRules" rows="2" placeholder="可选"></textarea></label>
+        <div class="todo-chars-head">
+          <span class="section-label">角色</span>
+          <button type="button" class="btn ghost small" id="btnTodoAddChar">+ 角色</button>
+        </div>
+        <div id="todoChars"></div>
+        <label class="field"><span>自定义规则</span><textarea id="todoRulesCustom" rows="2" placeholder="叙事风格、禁忌话题..."></textarea></label>
+        <label class="field"><span>开场白大纲</span><textarea id="todoOpeningOutline" rows="2"></textarea></label>
+        <p class="section-label">开场白篇幅</p>
+        <div class="todo-checks">
+          <label><input type="radio" name="todoOpeningLen" value="300-500字"> 300-500</label>
+          <label><input type="radio" name="todoOpeningLen" value="500-800字" checked> 500-800</label>
+          <label><input type="radio" name="todoOpeningLen" value="800-1200字"> 800-1200</label>
+        </div>
+        <label class="field"><span>情景大纲</span><textarea id="todoScenarioOutline" rows="2"></textarea></label>
+        <label class="field"><span>对话场景</span><input id="todoDialogueScenes" placeholder="日常、紧张..."></label>
+        <label class="field"><span>创作者注释</span><textarea id="todoCreatorOutline" rows="2"></textarea></label>
+        <label class="field"><span>额外需求</span><textarea id="todoExtra" rows="2"></textarea></label>
+      </div>
+    </section>
+
+    <section class="panel chat-panel" id="chatPanel">
+      <div class="panel-head chat-head-minimal">
+        <h2>对话</h2>
+        <span class="chat-status-dot" id="chatStatus" data-state="idle"></span>
+      </div>
+      <div class="chat-task-bar scroll-area" id="chatTaskChecklist" hidden></div>
+      <div class="chat-messages scroll-area" id="chatMessages"></div>
+      <div class="chat-compose">
+        <textarea id="chatInput" class="chat-input" rows="3" placeholder="描述你想改什么，例如：背景故事太单薄，帮我加强一下…"></textarea>
+        <div class="chat-compose-actions">
+          <button type="button" class="btn primary" id="btnChatSend">发送</button>
+          <button type="button" class="btn danger" id="btnChatStop" disabled>停止</button>
+          <button type="button" class="btn secondary" id="btnChatContinue">继续</button>
+          <button type="button" class="btn ghost" id="btnChatClear">清空</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel workspace-panel" id="workspacePanel">
+      <div class="panel-head">
+        <h2>工作区</h2>
+        <div class="panel-head-actions">
+          <button type="button" class="btn ghost small" id="btnNewFile">+ 新建</button>
+          <div class="tab-bar">
+            <button type="button" class="tab active" data-ws-tab="files">文件</button>
+            <button type="button" class="tab" data-ws-tab="preview">预览</button>
+          </div>
+        </div>
+      </div>
+      <div class="workspace-files-pane" id="wsFilesPane">
+        <div class="workspace-split">
+          <aside class="file-tree scroll-area" id="fileTree"></aside>
+          <div class="file-editor-wrap">
+            <div class="file-editor-head" id="editorTitle">工作区</div>
+            <textarea id="fileEditor" class="editor-area file-editor-area" spellcheck="false"></textarea>
+          </div>
+        </div>
+      </div>
+      <div class="workspace-preview-pane scroll-area" id="wsPreviewPane" hidden>
+        <div class="preview-inner" id="previewPanel">
+          <div class="tab-bar preview-tabs">
+            <button type="button" class="tab active" data-preview-tab="overview">概览</button>
+            <button type="button" class="tab" data-preview-tab="worldbook">世界书</button>
+            <button type="button" class="tab" data-preview-tab="yaml">YAML</button>
+            <button type="button" class="tab" data-preview-tab="json">JSON</button>
+          </div>
+          <div id="previewOverview" class="preview-pane"></div>
+          <div id="previewWorldbook" class="preview-pane" hidden></div>
+          <pre id="previewYaml" class="preview-pane json-pane" hidden></pre>
+          <pre id="previewJson" class="preview-pane json-pane" hidden></pre>
+        </div>
+      </div>
+      <p class="workflow-hint" id="workflowHint"></p>
+    </section>
+  </main>
+
+  <script src="./js/namespace.js"></script>
+  <script src="./js/config.js"></script>
+  <script src="./js/todo-config.js"></script>
+  <script src="./js/btmpl-registry.js"></script>
+  <script src="./js/btmpl-z0-z1.js"></script>
+  <script src="./js/btmpl-z2.js"></script>
+  <script src="./js/btmpl-z3-z7.js"></script>
+  <script src="./js/btmpl-z8.js"></script>
+  <script src="./js/templates.js"></script>
+  <script src="./js/assembler-entry.js"></script>
+  <script src="./js/yaml-build.js"></script>
+  <script src="./js/assembler.js"></script>
+  <script src="./js/validate.js"></script>
+  <script src="./js/zip-export.js"></script>
+  <script src="./js/storage.js"></script>
+  <script src="./js/project-files.js"></script>
+  <script src="./js/state.js"></script>
+  <script src="./js/png-embed.js"></script>
+  <script src="./js/export.js"></script>
+  <script src="./js/workflow.js"></script>
+  <script src="./js/todo-book.js"></script>
+  <script src="./js/todo-build.js"></script>
+  <script src="./js/todo-form.js"></script>
+  <script src="./js/workspace-context.js"></script>
+  <script src="./js/chat-tools.js"></script>
+  <script src="./js/ws-guard.js"></script>
+  <script src="./js/workspace.js"></script>
+  <script src="./js/chat-agent.js"></script>
+  <script src="./js/openai-api.js"></script>
+  <script src="./js/chat-agent-loop.js"></script>
+  <script src="./js/api-ui.js"></script>
+  <script src="./js/settings-ui.js"></script>
+  <script src="./js/chat-send.js"></script>
+  <script src="./js/task-checklist.js"></script>
+  <script src="./js/chat-ui.js"></script>
+  <script src="./js/preview.js"></script>
+  <script src="./js/editor.js"></script>
+  <script src="./js/app.js"></script>
 </body>
 </html>
