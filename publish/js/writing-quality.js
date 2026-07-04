@@ -34,27 +34,36 @@
   S.advancedTodoMarkdown = function (form) {
     var files = S.getAdvancedTodoFiles(form);
     if (!files.length) return '';
+    var hasDialogue = files.some(function (f) { return /^对话补充_/.test(f); });
+    var hasInterview = files.some(function (f) { return /^角色采访_/.test(f); });
+    var hasPlayer = files.indexOf('玩家角色_{{user}}.yaml') >= 0;
+    var hasStage = files.some(function (f) { return /^阶段设定_/.test(f); });
+    var hasWorld = files.some(function (f) { return /^(地点|事件|NPC)_/.test(f); });
+    var refs = [];
     var md = '### ✅ 高级写卡质量任务\n\n';
     md += '**输出文件：** ' + files.map(function (f) { return '`' + f + '`'; }).join(' / ') + '\n\n';
-    md += '- `对话补充_角色名.yaml`：生成 5-10 条语气语料，覆盖日常、冲突、情绪、保护、关键决策。\n';
-    md += '- `角色采访_角色名.yaml`：生成 3-5 个深度问题，回答需展现动机、创伤、价值观和矛盾。\n';
-    md += '- `玩家角色_{{user}}.yaml`：保留玩家自由度，简要定位身份、背景、能力，不替玩家固定性格。\n';
-    md += '- `阶段设定_角色名.yaml`：DZMM 静态版，不写变量/EJS；按上下文软判断阶段，默认最低阶段，禁止越级。\n';
-    md += '- `地点/事件/NPC` 文件：顶部必须写 `世界书:` 配置块，通常 `常驻: false` 并提供 3-8 个关键词。\n\n';
-    md += '**参考模板：** `基础模板/Z.4.对话示例.md`、`Z.5.角色采访.md`、`Z.6.玩家模板.md`、`Z.9.分阶段角色设定_DZMM版.md`、`Z.10.动态世界事件_DZMM版.md`\n\n---\n\n';
+    if (hasDialogue) { md += '- `对话补充_角色名.yaml`：生成 5-10 条语气语料，覆盖日常、冲突、情绪、保护、关键决策。\n'; refs.push('`基础模板/Z.4.对话示例.md`'); }
+    if (hasInterview) { md += '- `角色采访_角色名.yaml`：生成 3-5 个深度问题，回答需展现动机、创伤、价值观和矛盾。\n'; refs.push('`Z.5.角色采访.md`'); }
+    if (hasPlayer) { md += '- `玩家角色_{{user}}.yaml`：保留玩家自由度，简要定位身份、背景、能力，不替玩家固定性格。\n'; refs.push('`Z.6.玩家模板.md`'); }
+    if (hasStage) { md += '- `阶段设定_角色名.yaml`：DZMM 静态版，不写变量/EJS；按上下文软判断阶段，默认最低阶段，禁止越级。\n'; refs.push('`Z.9.分阶段角色设定_DZMM版.md`'); }
+    if (hasWorld) { md += '- `地点/事件/NPC` 文件：顶部必须写 `世界书:` 配置块，通常 `常驻: false` 并提供 3-8 个关键词。\n'; refs.push('`Z.10.动态世界事件_DZMM版.md`'); }
+    md += '\n**参考模板：** ' + refs.join('、') + '\n\n---\n\n';
     return md;
   };
 
-  S.qualityRequirementsMarkdown = function () {
-    return [
+  S.qualityRequirementsMarkdown = function (form) {
+    var files = form && S.getAdvancedTodoFiles ? S.getAdvancedTodoFiles(form) : [];
+    var lines = [
       '- 背景设定必须包含时代、地点、社会环境、核心规则、关键场景，不能少于 300 字。',
       '- 角色设定必须包含身份、背景、外貌、服装、性格、动机、关系、表达方式，不能写成字段简表。',
       '- 开场白必须场景化，包含环境、角色动作/情绪、对 {{user}} 的互动钩子，不能只是问候。',
-      '- 对话示例/对话补充必须覆盖多种场景和情绪，不得所有条目同一种语气。',
-      '- 角色采访必须有深度问题和角色化回答，回答包含动作、犹豫、矛盾或价值观。',
-      '- 阶段设定不得使用 EJS/变量/正则；必须写阶段选择规则、适用条件、行为指导和禁止越级。',
-      '- 动态事件/地点/NPC/道具/组织文件必须写 `世界书:` 配置块、触发条件、触发后指导和禁止事项。'
-    ].join('\n');
+      '- 对话示例必须覆盖多种场景和情绪，不得所有条目同一种语气。'
+    ];
+    if (files.some(function (f) { return /^对话补充_/.test(f); })) lines.push('- 对话补充必须覆盖日常、冲突、情绪、保护、关键决策。');
+    if (files.some(function (f) { return /^角色采访_/.test(f); })) lines.push('- 角色采访必须有深度问题和角色化回答，回答包含动作、犹豫、矛盾或价值观。');
+    if (files.some(function (f) { return /^阶段设定_/.test(f); })) lines.push('- 阶段设定不得使用 EJS/变量/正则；必须写阶段选择规则、适用条件、行为指导和禁止越级。');
+    if (files.some(function (f) { return /^(地点|事件|NPC)_/.test(f); })) lines.push('- 动态事件/地点/NPC 文件必须写 `世界书:` 配置块、触发条件、触发后指导和禁止事项。');
+    return lines.join('\n');
   };
 
   S.assessFileQuality = function (file, body) {
