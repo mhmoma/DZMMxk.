@@ -88,19 +88,11 @@
       if (!calls.length) {
         if (taskMode) {
           var clean = (S.stripToolOutput ? S.stripToolOutput(msg.content) : S.stripToolBlocks(msg.content)).replace(/^✓ 工具已执行.*$/gm, '').trim();
-          msg.content = (clean || 'AI 没有调用工具') + '\n\n⚠ 本轮没有写入工作区，已强制要求 AI 重试工具调用。';
-          S.state.chat.messages.push({
-            role: 'user',
-            content: S.buildTaskToolRetryPrompt ? S.buildTaskToolRetryPrompt() : '必须使用 write_file 工具块写入下一个任务文件。',
-            hidden: true
-          });
-          S.state.chat.messages.push({ role: 'assistant', content: '', streaming: true });
-          assistantIdx = S.state.chat.messages.length - 1;
+          var auto = S.autoWriteNextTaskFile ? S.autoWriteNextTaskFile() : { ok: false };
+          msg.content = (clean || 'AI 没有调用工具') + '\n\n⚠ AI 未写入工作区，' + (auto.ok ? '已自动生成并写入 ' + auto.file + '。' : '自动兜底写入失败。');
+          if (auto.ok) msg.content += '\n\n✓ 工具已执行 1 个文件操作\n\n已完成当前文件。请检查，回复“继续”后我再处理下一项。';
           S.renderChat();
-          scrollChat();
-          await S.streamChatToAssistant(assistantIdx, abortCtrl ? abortCtrl.signal : null);
-          round++;
-          continue;
+          break;
         }
         if (round < 2 && S.needsToolJsonRepair && S.needsToolJsonRepair(msg.content)) {
           S.state.chat.messages.push({

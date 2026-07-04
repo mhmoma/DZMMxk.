@@ -49,13 +49,18 @@
     var list = S.state.taskChecklist;
     if (!list || !list.length) return;
     var valid = S.validateProject ? S.validateProject(S.state.project) : { ok: false };
+    var requiredDone = list.every(function (it) {
+      if (!it.file) return true;
+      var b = S.wsRead ? S.wsRead(it.file) : '';
+      return !!(b && b.trim().length >= 8);
+    });
     list.forEach(function (item) {
       if (item.virtual === 'yaml') {
-        item.done = !!valid.ok;
+        item.done = !!(requiredDone && valid.ok);
         return;
       }
       if (item.virtual === 'png') {
-        item.done = !!(valid.ok && S.state.project.coverDataUrl);
+        item.done = !!(requiredDone && valid.ok && S.state.project.coverDataUrl);
         return;
       }
       if (!item.file) return;
