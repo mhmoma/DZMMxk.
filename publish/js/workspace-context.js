@@ -40,19 +40,32 @@
     return text.length > max ? text.slice(0, max) + '\n...[已截断]' : text;
   }
 
+  function contextBudget() {
+    var api = S.state.api || {};
+    var model = String(api.model || '').toLowerCase();
+    if (/gemini|claude-3\.5|claude-3-5|claude-3\.7|claude-3-7|claude-sonnet-4|claude-opus-4/.test(model)) {
+      return { total: 1200000, perFile: 240000, label: '全文' };
+    }
+    if (/gpt-4\.1|gpt-4o|o3|o4|qwen|deepseek|kimi|moonshot/.test(model)) {
+      return { total: 120000, perFile: 24000, label: '长上下文' };
+    }
+    return { total: 12000, perFile: 2200, label: '摘录' };
+  }
+
   S.buildWorkspaceContext = function (query) {
     var snap = S.wsSnapshot ? S.wsSnapshot() : { root: '', files: S.listProjectFiles() };
     var tokens = S.cardTokenStats ? S.cardTokenStats(S.state.project) : null;
     var picked = S.resolveRelevantFiles ? S.resolveRelevantFiles(query || '') : [];
     var used = {};
-    var budget = 12000;
+    var ctx = contextBudget();
+    var budget = ctx.total;
     var fileBlocks = [];
     picked.forEach(function (file) {
       if (used[file] || budget <= 0) return;
       used[file] = true;
       var body = S.wsRead ? S.wsRead(file) : '';
       if (!body || !body.trim()) return;
-      var take = Math.min(2200, budget);
+      var take = Math.min(ctx.perFile, budget);
       var clipped = clip(body, take);
       budget -= clipped.length;
       fileBlocks.push('## ' + file + '\n' + clipped);
@@ -62,8 +75,9 @@
       '路径：' + (snap.root || '作品/'),
       '当前文件：' + (S.state.activeFile || '无'),
       '文件：' + (snap.files.length ? snap.files.join('、') : '（空）'),
+      '上下文策略：' + ctx.label + '（模型 ' + ((S.state.api && S.state.api.model) || '未选择') + '）',
       tokens ? '角色卡总Token估算：' + tokens.total + '（字段 ' + tokens.fields + '，世界书 ' + tokens.book + '）' : '',
-      fileBlocks.length ? '【已写入文件内容摘录】\n' + fileBlocks.join('\n\n') : ''
+      fileBlocks.length ? '【已写入文件内容' + (ctx.label === '摘录' ? '摘录' : '') + '】\n' + fileBlocks.join('\n\n') : ''
     ].filter(Boolean);
     return lines.join('\n');
   };
