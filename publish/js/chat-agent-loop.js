@@ -26,6 +26,21 @@
     });
   }
 
+  function limitTaskCalls(calls) {
+    var out = [];
+    var stopped = false;
+    var skipped = 0;
+    calls.forEach(function (call) {
+      if (stopped) {
+        skipped++;
+        return;
+      }
+      out.push(call);
+      if (S.isMutatingTool ? S.isMutatingTool(call.name) : call.name === 'write_file') stopped = true;
+    });
+    return { calls: out, skipped: skipped };
+  }
+
   S.streamChatToAssistant = async function (assistantIdx, signal) {
     var api = S.state.api;
     var msgs = S.buildApiMessages();
@@ -68,6 +83,7 @@
       var pending = S.state.chat.messages[assistantIdx];
       if (pending && pending.streaming) finishAssistantTurn(assistantIdx, S._applyCache);
 
+      var taskMode = hasTaskChecklist();
       var calls = S.collectToolCalls ? S.collectToolCalls(msg.content) : S.parseToolCalls(msg.content);
       if (!calls.length) {
         if (round < 2 && S.needsToolJsonRepair && S.needsToolJsonRepair(msg.content)) {
@@ -84,7 +100,7 @@
           round++;
           continue;
         }
-        if (round === 0 && hasTaskChecklist()) {
+        if (round === 0 && taskMode) {
           S.state.chat.messages.push({
             role: 'user',
             content: '提醒：如果本轮需要创建或更新工作区文件，请使用 JSON 工具调用；普通聊天文字不会写入工作区。',
@@ -101,6 +117,8 @@
         break;
       }
 
+      var limited = taskMode ? limitTaskCalls(calls) : { calls: calls, skipped: 0 };
+      calls = limited.calls;
       var results = [];
       var writes = 0;
       calls.forEach(function (call) {
@@ -111,6 +129,7 @@
       var visible = S.stripToolOutput ? S.stripToolOutput(msg.content) : S.stripToolBlocks(msg.content);
       if (writes > 0) {
         visible += (visible ? '\n\n' : '') + '✓ 工具已执行 ' + writes + ' 个文件操作';
+        if (limited.skipped) visible += '\n\n已进入单步模式，跳过后续 ' + limited.skipped + ' 个工具调用。';
       } else if (!visible) {
         visible = '（正在调用工具…）';
       }
@@ -119,9 +138,17 @@
       S.state.chat.messages.push({
         role: 'user',
         content: '【工具执行结果】\n' + S.formatToolResults(results) +
-          '\n\n如果任务未完成，请继续输出下一轮 JSON 工具调用；如果已完成，请用普通中文总结。',
+          (taskMode && writes > 0
+            ? '\n\n单步模式：本轮已完成一个文件操作。等待用户回复“继续”后再进行下一项。'
+            : '\n\n如果任务未完成，请继续输出下一轮 JSON 工具调用；如果已完成，请用普通中文总结。'),
         hidden: true
       });
+
+      if (taskMode && writes > 0) {
+        msg.content += '\n\n已完成当前文件。请检查，回复“继续”后我再处理下一项。';
+        S.renderChat();
+        break;
+      }
 
       S.state.chat.messages.push({ role: 'assistant', content: '', streaming: true });
       assistantIdx = S.state.chat.messages.length - 1;
