@@ -43,19 +43,12 @@
       return;
     }
 
-    if (!window.dzmm || !window.dzmm.completions) {
-      throw { code: 'UNAVAILABLE', message: '请使用 OpenAI 兼容模式，或在 DZMM 平台内打开' };
-    }
-    await window.dzmm.completions({
-      model: S.getChatModel() || undefined,
-      messages: msgs,
-      maxTokens: api.maxTokens || 4000
-    }, function (chunk, done) {
+    await S.streamDzmmChat(api, msgs, function (chunk, done) {
       if (S.state.chat.aborted) return;
       if (chunk) S.state.chat.messages[assistantIdx].content += chunk;
       onStreamChunk(assistantIdx, cache);
       if (done && !S.state.chat.aborted) finishAssistantTurn(assistantIdx, cache);
-    });
+    }, signal);
   };
 
   S.runAgentLoop = async function (startIdx) {

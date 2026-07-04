@@ -73,7 +73,7 @@
 
   S.DEFAULT_API = function () {
     return {
-      mode: 'openai',
+      mode: 'dzmm',
       model: '',
       baseUrl: 'https://api.openai.com/v1',
       apiKey: '',
