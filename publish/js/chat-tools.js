@@ -39,7 +39,7 @@
 
   S.parseToolCalls = function (text) {
     var calls = [];
-    var re = /<<<TOOL:([a-z_]+)>>>\s*([\s\S]*?)<<<END_TOOL>>>/g;
+    var re = /<<<TOOL[:：]\s*([a-z_]+)>>>\s*([\s\S]*?)<<<END_TOOL>>>/g;
     var m;
     while ((m = re.exec(String(text || ''))) !== null) {
       calls.push({ name: m[1], raw: m[2].trim() });
@@ -49,11 +49,11 @@
 
   S.parseToolArgs = function (name, raw) {
     if (name === 'write_file') {
-      var wm = raw.match(/^path:\s*(.+?)\r?\n---\r?\n([\s\S]*)$/);
+      var wm = raw.match(/^path\s*[:：]\s*(.+?)\r?\n---\r?\n([\s\S]*)$/);
       if (wm) return { path: wm[1].trim(), content: wm[2] };
     }
     try {
-      return JSON.parse(raw);
+      return JSON.parse(raw.replace(/：/g, ':'));
     } catch (_) { /* fall through */ }
     if (name === 'read_file') return { path: raw.trim() };
     if (name === 'search_files') return { query: raw.trim() };
@@ -176,7 +176,7 @@
   };
 
   S.stripToolBlocks = function (text) {
-    return String(text || '').replace(/<<<TOOL:[a-z_]+>>>\s*[\s\S]*?<<<END_TOOL>>>/g, '').trim();
+    return String(text || '').replace(/<<<TOOL[:：]\s*[a-z_]+>>>\s*[\s\S]*?<<<END_TOOL>>>/g, '').trim();
   };
 
   S.formatToolResults = function (results) {

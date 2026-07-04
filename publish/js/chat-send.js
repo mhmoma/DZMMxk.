@@ -19,7 +19,7 @@
     var last = S.state.chat.messages[S.state.chat.messages.length - 1];
     if (last && last.role === 'assistant' && last.streaming) {
       last.streaming = false;
-      if (last.content.indexOf('===FILE:') >= 0 || last.content.indexOf('<<<TOOL:') >= 0) {
+      if (last.content.indexOf('===FILE:') >= 0 || /<<<TOOL[:：]/.test(last.content)) {
         if (S.wsApplyText) S.wsApplyText(last.content, S._applyCache || {});
       }
       if (last.content.indexOf('[已停止]') < 0) last.content += '\n\n[已停止]';

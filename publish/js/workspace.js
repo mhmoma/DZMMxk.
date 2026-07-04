@@ -140,11 +140,11 @@
       if (S.wsWrite(fname, body, { source: 'ai', streaming: endMark < 0 })) count++;
     });
 
-    var pIdx = src.lastIndexOf('<<<TOOL:write_file>>>');
+    var pIdx = Math.max(src.lastIndexOf('<<<TOOL:write_file>>>'), src.lastIndexOf('<<<TOOL：write_file>>>'));
     if (pIdx >= 0) {
       var tail = src.slice(pIdx);
       if (tail.indexOf('<<<END_TOOL>>>') < 0) {
-        var partial = tail.match(/^<<<TOOL:write_file>>>\s*path:\s*(.+?)\r?\n---\r?\n([\s\S]*)$/);
+        var partial = tail.match(/^<<<TOOL[:：]\s*write_file>>>\s*path\s*[:：]\s*(.+?)\r?\n---\r?\n([\s\S]*)$/);
         if (partial) {
           var pName = S.normWsPath(partial[1].trim());
           var pBody = partial[2];

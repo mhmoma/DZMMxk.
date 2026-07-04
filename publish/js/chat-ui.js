@@ -17,8 +17,8 @@
         var cls = 'chat-bubble ' + m.role + (m.streaming ? ' streaming' : '');
         var body = m.role === 'user' && m.content.indexOf('【工具执行结果】') === 0 ? '[工具结果]' : m.content;
         if (m.role === 'assistant' && body) {
-          body = body.replace(/<<<TOOL:[a-z_]+>>>[\s\S]*?<<<END_TOOL>>>/g, function (block) {
-            var name = (block.match(/<<<TOOL:([a-z_]+)>>>/) || [])[1] || 'tool';
+          body = body.replace(/<<<TOOL[:：]\s*[a-z_]+>>>[\s\S]*?<<<END_TOOL>>>/g, function (block) {
+            var name = (block.match(/<<<TOOL[:：]\s*([a-z_]+)>>>/) || [])[1] || 'tool';
             return '\n[' + name + ']\n';
           });
           body = body.replace(/===FILE:[^\n=]+===[\s\S]*?(?:===END===|$)/g, function (block) {
