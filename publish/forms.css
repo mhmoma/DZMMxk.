@@ -80,7 +80,7 @@
 .app-dialog-overlay {
   position: fixed;
   inset: 0;
-  z-index: 120;
+  z-index: 1600;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -122,12 +122,13 @@
 .download-overlay {
   position: fixed;
   inset: 0;
-  z-index: 130;
+  z-index: 1500;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 18px;
   background: rgba(0, 0, 0, 0.5);
+  pointer-events: none;
 }
 
 .download-panel {
@@ -137,6 +138,7 @@
   background: var(--surface);
   padding: 16px;
   box-shadow: 0 22px 56px rgba(0, 0, 0, 0.42);
+  pointer-events: auto;
 }
 
 .download-panel h3 {

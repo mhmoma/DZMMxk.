@@ -13,11 +13,13 @@
     if (S.wsInitFromProject) S.wsInitFromProject(S.state.project);
     S.state.api = await S.loadApiSettings();
     await S.loadChatState();
+    if (S.loadTaskChecklist) await S.loadTaskChecklist();
     await S.initTodoForm();
     S.bindApiUi();
     S.initSettings();
     S.initEditor();
     if (S.initWorkspaceActions) S.initWorkspaceActions();
+    if (S.initTaskChecklist) S.initTaskChecklist();
 
     S.onChange(function (kind) {
       if (kind === 'preview' || kind === 'project' || kind === 'files' || kind === 'meta' || kind === 'cover') {

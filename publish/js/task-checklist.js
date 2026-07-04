@@ -82,7 +82,7 @@
     box.hidden = false;
     var done = list.filter(function (it) { return it.done; }).length;
     var html = '<div class="task-check-head"><span>创作进度</span><span class="task-check-meta">' +
-      done + '/' + list.length + '</span></div><ul class="task-check-list">';
+      done + '/' + list.length + '</span><button type="button" class="task-check-toggle" aria-label="折叠创作进度" aria-expanded="true"></button></div><ul class="task-check-list">';
     list.forEach(function (it) {
       var cls = it.done ? 'done' : 'pending';
       html += '<li class="task-check-item ' + cls + '"><span class="task-check-box">' +
@@ -91,6 +91,7 @@
     html += '</ul>';
     box.innerHTML = html;
     S.bindTaskChecklistDrag();
+    if (S.refreshTaskChecklistCollapse) S.refreshTaskChecklistCollapse();
   };
 
   S.getNextPendingTaskFile = function () {
@@ -130,6 +131,7 @@
     S.syncTaskChecklist();
     S.renderTaskChecklist();
     S.restoreTaskChecklistPosition();
+    if (S.initTaskChecklistCollapse) S.initTaskChecklistCollapse();
   };
 
   function clamp(n, min, max) {
@@ -139,6 +141,7 @@
   S.restoreTaskChecklistPosition = async function () {
     var box = document.getElementById('chatTaskChecklist');
     if (!box) return;
+    if (window.matchMedia && window.matchMedia('(max-width: 760px)').matches) return;
     var pos = await S._kvGet(S.TASK_CHECKLIST_POS_KEY);
     if (!pos || typeof pos !== 'object') return;
     box.style.left = pos.left + 'px';
@@ -153,6 +156,7 @@
     box.addEventListener('pointerdown', function (e) {
       var head = e.target.closest('.task-check-head');
       if (!head) return;
+      if (e.target.closest('.task-check-toggle')) return;
       var panel = document.getElementById('chatPanel');
       if (!panel) return;
       e.preventDefault();
