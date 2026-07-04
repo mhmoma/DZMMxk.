@@ -5,18 +5,6 @@
     return d.innerHTML;
   }
 
-  function shortenUserBubble(text) {
-    if (text.indexOf('【工具执行结果】') === 0) return '[工具结果]';
-    if (text.indexOf('# DZMM 角色卡创作任务清单') !== 0) return text;
-    var name = '写卡任务';
-    var idx = text.indexOf('**作品名称：**');
-    if (idx >= 0) {
-      var line = text.slice(idx).split('\n')[0];
-      name = line.replace(/\*\*作品名称：\*\*\s*/, '').trim() || name;
-    }
-    return '[任务清单] ' + name;
-  }
-
   S.renderChat = function () {
     var box = document.getElementById('chatMessages');
     if (!box) return;
@@ -26,7 +14,7 @@
     } else {
       S.state.chat.messages.forEach(function (m) {
         var cls = 'chat-bubble ' + m.role + (m.streaming ? ' streaming' : '');
-        var body = m.role === 'user' ? shortenUserBubble(m.content) : m.content;
+        var body = m.role === 'user' && m.content.indexOf('【工具执行结果】') === 0 ? '[工具结果]' : m.content;
         if (m.role === 'assistant' && body) {
           body = body.replace(/<<<TOOL:[a-z_]+>>>[\s\S]*?<<<END_TOOL>>>/g, function (block) {
             var name = (block.match(/<<<TOOL:([a-z_]+)>>>/) || [])[1] || 'tool';

@@ -12,16 +12,25 @@
 
   S.toDzmmMessages = function (messages) {
     var out = [];
+    var pendingSystem = '';
     (messages || []).forEach(function (m) {
       if (!m || !m.content) return;
-      if (m.role === 'assistant' || m.role === 'user') {
-        out.push({ role: m.role, content: m.content });
+      if (m.role === 'system') {
+        pendingSystem += (pendingSystem ? '\n\n' : '') + m.content;
         return;
       }
-      if (m.role === 'system') {
-        out.push({ role: 'user', content: '【系统与工具规则】\n' + m.content });
+      if (m.role === 'user') {
+        var content = m.content;
+        if (pendingSystem) {
+          content = '【系统与工具规则】\n' + pendingSystem + '\n\n【当前用户任务】\n' + content;
+          pendingSystem = '';
+        }
+        out.push({ role: 'user', content: content });
+        return;
       }
+      if (m.role === 'assistant') out.push({ role: 'assistant', content: m.content });
     });
+    if (pendingSystem) out.unshift({ role: 'user', content: '【系统与工具规则】\n' + pendingSystem });
     return out;
   };
 
