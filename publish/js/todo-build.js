@@ -124,7 +124,7 @@
     S.buildCharacterBookYamlLines(w, cardType, needBackground, needCharacter, charNames, needDialogue).forEach(function (line) {
       md += line + '\n';
     });
-    md += '```\n\n**导入说明：** 导入 `dist/' + w + '.png`；检查世界书有条目、详细描述为空。标题宜短且隐晦。\n\n';
+    md += '```\n\n**导入说明：** 导入 `dist/' + w + '.png`；检查世界书有条目、详细描述为空。\n\n';
     md += '```bash\n# 网页工作室等效：顶栏「导出 PNG 上架」（无需命令行）\n';
     md += 'npm install\nnode build-card.js ' + w + '.yaml --png --cover 作品/' + w + '/assets/cover.png\n';
     md += '# 输出: dist/' + w + '.png\n```\n\n';
