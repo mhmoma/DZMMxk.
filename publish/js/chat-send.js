@@ -87,13 +87,32 @@
     var partialText = partialContinueText(text);
     var hiddenContinue = !partialText && shouldHideContinue(text);
     var nextFile = hiddenContinue && S.getNextPendingTaskFile ? S.getNextPendingTaskFile() : '';
-    S.state.chat.messages.push({
-      role: 'user',
-      content: partialText || (hiddenContinue
-        ? '继续下一项：请按任务清单处理下一个输出文件' + (nextFile ? ' `' + nextFile + '`' : '') + '，必须使用 write_file 工具块写入工作区。'
-        : String(text).trim()),
-      hidden: hiddenContinue || !!partialText
-    });
+    var taskListText = !partialText && !hiddenContinue && String(text).trim().indexOf('# DZMM 角色卡创作任务清单') === 0;
+    if (hiddenContinue && S.beginTaskTurn) S.beginTaskTurn(nextFile);
+    if (taskListText && S.beginTaskTurn) {
+      nextFile = S.getNextPendingTaskFile ? S.getNextPendingTaskFile() : '';
+      S.beginTaskTurn(nextFile);
+      S.state.chat.messages.push({ role: 'user', content: String(text).trim() });
+      S.state.chat.messages.push({
+        role: 'user',
+        content: '继续下一项：请按任务清单处理当前待办输出文件' + (nextFile ? ' `' + nextFile + '`' : '') + '，必须使用 write_file 工具块写入工作区。',
+        hidden: true
+      });
+    } else {
+      var directive = !partialText && !hiddenContinue && S.taskDirectiveFromUser ? S.taskDirectiveFromUser(text) : '';
+      if (directive) {
+        S.state.chat.messages.push({ role: 'user', content: String(text).trim() });
+        S.state.chat.messages.push({ role: 'user', content: directive, hidden: true });
+      } else {
+        S.state.chat.messages.push({
+          role: 'user',
+          content: partialText || (hiddenContinue
+            ? '继续下一项：请按任务清单处理下一个输出文件' + (nextFile ? ' `' + nextFile + '`' : '') + '，必须使用 write_file 工具块写入工作区。'
+            : String(text).trim()),
+          hidden: hiddenContinue || !!partialText
+        });
+      }
+    }
     S.state.chat.messages.push({ role: 'assistant', content: '', streaming: true });
     S.state.chat.isGenerating = true;
     S.state.chat.aborted = false;
@@ -132,6 +151,7 @@
       S.updateChatButtons();
       S.saveChat();
       scrollChatIntoView();
+      if (S.endTaskTurn) S.endTaskTurn();
       if (statusEl && !S.state.chat.isGenerating) statusEl.setAttribute('data-state', 'idle');
     }
   };

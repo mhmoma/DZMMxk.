@@ -146,7 +146,8 @@
   };
 
   S.autoWriteNextTaskFile = function () {
-    var file = S.getNextPendingTaskFile ? S.getNextPendingTaskFile() : '';
+    var file = S.currentTaskFile ? S.currentTaskFile() : (S.getNextPendingTaskFile ? S.getNextPendingTaskFile() : '');
+    if (S.state.taskExpectedForced && S.isTaskFileDone && S.isTaskFileDone(file)) return { ok: false, file: file };
     var body = file && S.draftTaskFile ? S.draftTaskFile(file) : '';
     if (!file || !body) return { ok: false, file: file };
     var ok = S.wsWrite(file, body, { source: 'auto', select: !S.state.activeFile || S.state.activeFile === file });

@@ -6,32 +6,36 @@
     if (S.wsApplyText) S.wsApplyText(text, cache);
     S.renderChat();
   }
-
   function finishAssistantTurn(idx, cache) {
     var msg = S.state.chat.messages[idx];
     if (!msg || !msg.streaming) return;
     msg.streaming = false;
     applyWorkspace(msg.content, cache || {});
   }
-
   function onStreamChunk(assistantIdx, cache) {
     if (S.state.chat.aborted) return;
     var text = S.state.chat.messages[assistantIdx].content;
     applyWorkspace(text, cache || {});
   }
 
-  function hasTaskChecklist() {
-    return S.isTaskTurn ? S.isTaskTurn() : false;
-  }
-
   function limitTaskCalls(calls) {
     var out = [];
     var stopped = false;
     var skipped = 0;
+    var expected = S.currentTaskFile ? S.currentTaskFile() : '';
     calls.forEach(function (call) {
       if (stopped) {
         skipped++;
         return;
+      }
+      if (expected && S.isMutatingTool && S.isMutatingTool(call.name)) {
+        var args = S.parseToolArgs ? S.parseToolArgs(call.name, call.raw) : {};
+        var path = S.normWsPath ? S.normWsPath(args.path || '') : String(args.path || '').trim();
+        if (path && path !== expected) {
+          out.push(call);
+          stopped = true;
+          return;
+        }
       }
       out.push(call);
       if (S.isMutatingTool ? S.isMutatingTool(call.name) : call.name === 'write_file') stopped = true;
@@ -43,7 +47,6 @@
     var api = S.state.api;
     var msgs = S.buildApiMessages();
     var cache = S._applyCache || (S._applyCache = {});
-
     if (api.mode === 'openai') {
       var model = S.getChatModel();
       if (!api.baseUrl || !api.apiKey || !model) {
@@ -61,7 +64,6 @@
       }, signal);
       return;
     }
-
     await S.streamDzmmChat(api, msgs, function (chunk, done) {
       if (S.state.chat.aborted) return;
       if (chunk) S.state.chat.messages[assistantIdx].content += chunk;
@@ -73,15 +75,12 @@
   S.runAgentLoop = async function (startIdx) {
     var assistantIdx = startIdx;
     var round = 0;
-
     while (round < S.AGENT_MAX_ROUNDS && !S.state.chat.aborted) {
       var msg = S.state.chat.messages[assistantIdx];
       if (!msg) break;
-
       var pending = S.state.chat.messages[assistantIdx];
       if (pending && pending.streaming) finishAssistantTurn(assistantIdx, S._applyCache);
-
-      var taskMode = hasTaskChecklist();
+      var taskMode = S.isTaskTurn ? S.isTaskTurn() : false;
       var calls = S.collectToolCalls ? S.collectToolCalls(msg.content) : S.parseToolCalls(msg.content);
       if (!calls.length) {
         if (taskMode) {
@@ -132,7 +131,6 @@
         });
         results.push({ name: call.name, result: result });
       });
-
       var visible = S.stripToolOutput ? S.stripToolOutput(msg.content) : S.stripToolBlocks(msg.content);
       if (writes > 0) {
         visible += (visible ? '\n\n' : '') + '✓ 工具已执行 ' + writes + ' 个文件操作';
@@ -144,10 +142,12 @@
         visible = '（正在调用工具…）';
       }
       msg.content = visible;
-
       var nextHint = '如果任务未完成，请继续输出下一轮 JSON 工具调用；如果已完成，请用普通中文总结。';
       if (failures > 0) {
         nextHint = '刚才的文件操作失败了。请根据错误原因重试；创建完整文件优先使用 write_file 工具块，并提供完整正文。';
+        if (taskMode && S.currentTaskFile && S.currentTaskFile()) {
+          nextHint += ' 当前任务锁定文件：`' + S.currentTaskFile() + '`；本轮只能写入这个文件，不要写其他文件。';
+        }
       } else if (taskMode && writes > 0) {
         nextHint = '单步模式：本轮已完成一个文件操作。等待用户回复“继续”后再进行下一项。';
       }
@@ -156,22 +156,18 @@
         content: '【工具执行结果】\n' + S.formatToolResults(results) + '\n\n' + nextHint,
         hidden: true
       });
-
       if (taskMode && writes > 0) {
         msg.content += '\n\n已完成当前文件。请检查，回复“继续”后我再处理下一项。';
         S.renderChat();
         break;
       }
-
       S.state.chat.messages.push({ role: 'assistant', content: '', streaming: true });
       assistantIdx = S.state.chat.messages.length - 1;
       S.renderChat();
       scrollChat();
-
       await S.streamChatToAssistant(assistantIdx, abortCtrl ? abortCtrl.signal : null);
       round++;
     }
-
     var last = S.state.chat.messages[assistantIdx];
     if (last && last.streaming) finishAssistantTurn(assistantIdx, S._applyCache);
     if (last && last.content) {
@@ -180,20 +176,11 @@
     }
   };
 
-  S.abortChatStream = function () {
-    if (abortCtrl) abortCtrl.abort();
-  };
-
+  S.abortChatStream = function () { if (abortCtrl) abortCtrl.abort(); };
   function scrollChat() {
     var box = document.getElementById('chatMessages');
     if (box) box.scrollTop = box.scrollHeight;
   }
-
-  S.getChatAbortSignal = function () {
-    return abortCtrl ? abortCtrl.signal : null;
-  };
-
-  S.setChatAbortCtrl = function (ctrl) {
-    abortCtrl = ctrl;
-  };
+  S.getChatAbortSignal = function () { return abortCtrl ? abortCtrl.signal : null; };
+  S.setChatAbortCtrl = function (ctrl) { abortCtrl = ctrl; };
 })(window.DzmmStudio);
