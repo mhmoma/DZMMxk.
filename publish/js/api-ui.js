@@ -1,9 +1,12 @@
 (function (S) {
   function getEl(id) { return document.getElementById(id); }
+  function esc(s) { return String(s || '').replace(/[&<"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '"': '&quot;' }[c]; }); }
+  var dzmmModelLoading = false;
 
   S.migrateApiSettings = function (api) {
     var out = Object.assign(S.DEFAULT_API(), api || {});
     if (out.mode === 'custom') out.mode = 'openai';
+    if (window.dzmm && out.mode === 'openai' && !out.apiKey) out.mode = 'dzmm';
     if (!out.baseUrl && out.customEndpoint) {
       out.baseUrl = S.normalizeOpenAiBase(out.customEndpoint);
     }
@@ -18,6 +21,7 @@
     var isOpenai = S.state.api.mode === 'openai';
     if (openai) openai.hidden = !isOpenai;
     if (dzmmModel) dzmmModel.hidden = isOpenai;
+    if (!isOpenai) S.loadDzmmModelsForUi();
   };
 
   S.renderModelSelect = function () {
@@ -39,6 +43,46 @@
     var showManual = sel.value === '__manual__';
     if (manualRow) manualRow.hidden = !showManual;
     if (manual && S.state.api.model) manual.value = S.state.api.model;
+  };
+
+  S.renderDzmmModelInput = function () {
+    var input = getEl('apiModel');
+    var list = S.state.api.modelList || [];
+    var selected = S.state.api.model || '';
+    if (!input) return;
+    var html = '<option value="">自动选择默认模型</option>';
+    list.forEach(function (id) {
+      html += '<option value="' + esc(id) + '">' + esc(id) + '</option>';
+    });
+    if (selected && list.indexOf(selected) < 0) {
+      html += '<option value="' + esc(selected) + '">' + esc(selected) + '</option>';
+    }
+    input.innerHTML = html;
+    input.value = selected;
+  };
+
+  S.loadDzmmModelsForUi = async function () {
+    if (S.state.api.mode !== 'dzmm' || dzmmModelLoading) return;
+    S.renderDzmmModelInput();
+    if (!window.dzmm || !window.dzmm.models || !window.dzmm.models.list) {
+      S.setSettingsStatus('DZMM 模型列表只在平台预览/线上环境可用');
+      return;
+    }
+    dzmmModelLoading = true;
+    S.setSettingsStatus('正在拉取 DZMM 模型列表...');
+    try {
+      var listed = await S.fetchDzmmModels();
+      S.state.api.modelList = listed.models;
+      if (!S.state.api.model) S.state.api.model = listed.defaultModel || listed.models[0] || '';
+      S.persistApiSettings();
+      S.renderDzmmModelInput();
+      S.setSettingsStatus('已加载 ' + listed.models.length + ' 个 DZMM 模型');
+    } catch (err) {
+      console.error('fetch dzmm models failed:', err.code, err.message, err.stack);
+      S.setSettingsStatus(err.message || 'DZMM 模型列表拉取失败', true);
+    } finally {
+      dzmmModelLoading = false;
+    }
   };
 
   S.persistApiSettings = function () {
@@ -89,6 +133,9 @@
         S.state.api.model = modelEl.value.trim();
         S.persistApiSettings();
       });
+      modelEl.addEventListener('input', function () {
+        S.state.api.model = modelEl.value.trim();
+      });
     }
 
     if (selEl) {
@@ -115,6 +162,7 @@
     }
 
     S.renderModelSelect();
+    S.renderDzmmModelInput();
     S.toggleApiFields();
   };
 

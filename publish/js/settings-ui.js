@@ -11,6 +11,7 @@
         overlay.hidden = false;
         S.renderModelSelect();
         S.toggleApiFields();
+        if (S.state.api.mode === 'dzmm') S.loadDzmmModelsForUi();
       });
     }
     if (closeBtn && overlay) {

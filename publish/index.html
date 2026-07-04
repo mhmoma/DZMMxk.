@@ -37,7 +37,7 @@
         <label class="field"><span>接口模式</span>
           <select id="apiMode"><option value="openai">OpenAI 兼容</option><option value="dzmm">DZMM 平台</option></select>
         </label>
-        <label class="field" id="dzmmModelField"><span>DZMM 模型</span><input id="apiModel" placeholder="平台内模型名"></label>
+        <label class="field" id="dzmmModelField"><span>DZMM 模型</span><select id="apiModel"><option value="">自动选择默认模型</option></select></label>
         <div id="openaiApiFields">
           <label class="field"><span>API 地址</span><input id="apiBaseUrl" placeholder="https://api.openai.com/v1"></label>
           <label class="field"><span>API 密钥</span><input id="apiKey" type="password" autocomplete="off"></label>
