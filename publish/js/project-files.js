@@ -39,7 +39,7 @@
     var files = S.wsList ? fileMapFromWs() : S.ensureProjectFiles(project);
     if (!project.sections) project.sections = S.DEFAULT_PROJECT().sections;
     Object.keys(FIELD_MAP).forEach(function (fname) {
-      if (files[fname] !== undefined) project.sections[FIELD_MAP[fname]] = files[fname];
+      project.sections[FIELD_MAP[fname]] = files[fname] !== undefined ? files[fname] : '';
     });
     var chars = [];
     Object.keys(files).forEach(function (fname) {
@@ -47,10 +47,7 @@
       var slot = fname.replace('角色设定_', '').replace('.yaml', '');
       chars.push({ id: 'c' + (chars.length + 1), slot: slot, name: slot, content: files[fname] || '' });
     });
-    if (chars.length) project.characters = chars;
-    else if (!project.characters || !project.characters.length) {
-      project.characters = S.DEFAULT_PROJECT().characters;
-    }
+    project.characters = chars;
   };
 
   function fileMapFromWs() {

@@ -16,6 +16,7 @@
     S.bindApiUi();
     S.initSettings();
     S.initEditor();
+    if (S.initWorkspaceActions) S.initWorkspaceActions();
 
     S.onChange(function (kind) {
       if (kind === 'preview' || kind === 'project' || kind === 'files' || kind === 'meta' || kind === 'cover') {

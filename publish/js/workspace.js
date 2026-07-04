@@ -10,7 +10,6 @@
     });
     return out;
   }
-
   function notify(changed, meta) {
     listeners.forEach(function (fn) {
       try { fn({ rev: store.rev, file: changed, meta: meta || {} }); } catch (err) {
@@ -18,7 +17,6 @@
       }
     });
   }
-
   function persist() {
     var p = S.state.project;
     S.ensureProjectFiles(p);
@@ -29,7 +27,6 @@
       S.setProject(p, 'files');
     }, 400);
   }
-
   function normName(name) {
     name = String(name || '').trim().replace(/\\/g, '/');
     var root = S.wsRoot();
@@ -41,13 +38,10 @@
     if (name.indexOf('/') >= 0) name = name.split('/').pop();
     return name;
   }
-
   S.normWsPath = normName;
-
   S.wsRoot = function () {
     return '作品/' + (S.state.project.meta.name || '未命名作品') + '/';
   };
-
   S.wsInitFromProject = function (project) {
     store.files = {};
     var src = (project && project.files) || {};
@@ -56,27 +50,18 @@
     });
     store.rev++;
   };
-
-  S.wsGetRev = function () {
-    return store.rev;
-  };
-
-  S.wsOnChange = function (fn) {
-    listeners.push(fn);
-  };
-
+  S.wsGetRev = function () { return store.rev; };
+  S.wsOnChange = function (fn) { listeners.push(fn); };
   S.wsList = function () {
     return Object.keys(store.files).sort(function (a, b) {
       var d = S.fileSortKey(a) - S.fileSortKey(b);
       return d || a.localeCompare(b, 'zh-CN');
     });
   };
-
   S.wsRead = function (name) {
     var f = store.files[normName(name)];
     return f ? f.content : '';
   };
-
   S.wsWrite = function (name, content, opts) {
     opts = opts || {};
     name = normName(name);
@@ -89,28 +74,46 @@
     }
     var prev = store.files[name];
     if (prev && prev.content === content && !opts.force) return false;
-
     store.files[name] = {
       content: content,
       ts: Date.now(),
       source: opts.source || 'ai'
     };
     store.rev++;
-
     if (opts.select) S.state.activeFile = name;
     else if (!S.state.activeFile) S.state.activeFile = name;
-
     persist();
     notify(name, opts);
     if (S.renderTaskChecklist) S.renderTaskChecklist();
     return true;
   };
-
+  S.wsDelete = function (name, opts) {
+    opts = opts || {};
+    name = normName(name);
+    if (!store.files[name]) return false;
+    delete store.files[name];
+    store.rev++;
+    if (S.state.activeFile === name) {
+      S.state.activeFile = S.wsList()[0] || null;
+    }
+    persist();
+    notify(name, Object.assign({}, opts, { deleted: true }));
+    if (S.renderTaskChecklist) S.renderTaskChecklist();
+    return true;
+  };
+  S.wsClear = function (opts) {
+    opts = opts || {};
+    store.files = {};
+    store.rev++;
+    S.state.activeFile = null;
+    persist();
+    notify(null, Object.assign({}, opts, { cleared: true }));
+    if (S.renderTaskChecklist) S.renderTaskChecklist();
+  };
   S.wsApplyText = function (text, cache) {
     cache = cache || {};
     var count = 0;
     var src = String(text || '');
-
     S.parseToolCalls(src).forEach(function (call) {
       if (call.name !== 'write_file') return;
       var args = S.parseToolArgs('write_file', call.raw);
@@ -120,7 +123,6 @@
       cache[key] = args.content;
       if (S.wsWrite(args.path, args.content, { source: 'ai' })) count++;
     });
-
     src.split(/(?====FILE:)/).forEach(function (chunk) {
       if (chunk.indexOf('===FILE:') < 0) return;
       var header = chunk.match(/^===FILE:([^\n=]+)===\s*\r?\n?/);
@@ -139,7 +141,6 @@
       cache[fname] = body;
       if (S.wsWrite(fname, body, { source: 'ai', streaming: endMark < 0 })) count++;
     });
-
     var pIdx = Math.max(src.lastIndexOf('<<<TOOL:write_file>>>'), src.lastIndexOf('<<<TOOL：write_file>>>'));
     if (pIdx >= 0) {
       var tail = src.slice(pIdx);
@@ -155,7 +156,6 @@
         }
       }
     }
-
     var fIdx = src.lastIndexOf('===FILE:');
     if (fIdx >= 0) {
       var fTail = src.slice(fIdx);
@@ -171,10 +171,8 @@
         }
       }
     }
-
     return count;
   };
-
   S.wsSnapshot = function () {
     return {
       root: S.wsRoot(),
