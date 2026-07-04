@@ -10,6 +10,31 @@
     return Math.max(200, Math.min(3000, n));
   };
 
+  S.scoreDzmmModelForCards = function (id) {
+    id = String(id || '').toLowerCase();
+    var score = 0;
+    if (id.indexOf('xl') >= 0) score += 500;
+    else if (id.indexOf('max') >= 0) score += 400;
+    else if (id.indexOf('medium') >= 0) score += 250;
+    else if (id.indexOf('turbo') >= 0) score += 80;
+    if (id.indexOf('16k') >= 0) score -= 250;
+    else score += 250;
+    if (id === 'nalang-xl-0826') score += 100;
+    if (id === 'nalang-max-0826') score += 90;
+    return score;
+  };
+
+  S.sortDzmmModelsForCards = function (models) {
+    return (models || []).slice().sort(function (a, b) {
+      var d = S.scoreDzmmModelForCards(b) - S.scoreDzmmModelForCards(a);
+      return d || String(a).localeCompare(String(b));
+    });
+  };
+
+  S.isRecommendedDzmmModel = function (id) {
+    return id === 'nalang-xl-0826' || id === 'nalang-max-0826';
+  };
+
   S.toDzmmMessages = function (messages) {
     var out = [];
     var pendingSystem = '';
@@ -43,6 +68,7 @@
     var models = (data.models || []).map(function (m) {
       return m.internalName;
     }).filter(Boolean);
+    models = S.sortDzmmModelsForCards(models);
     cachedModels = { models: models, defaultModel: data.defaultModel || models[0] || '' };
     return cachedModels;
   };

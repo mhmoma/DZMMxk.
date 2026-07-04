@@ -12,6 +12,7 @@
     }
     if (!out.apiKey && out.customApiKey) out.apiKey = out.customApiKey;
     if (!out.modelList) out.modelList = [];
+    if (S.sortDzmmModelsForCards) out.modelList = S.sortDzmmModelsForCards(out.modelList);
     return out;
   };
 
@@ -47,12 +48,13 @@
 
   S.renderDzmmModelInput = function () {
     var input = getEl('apiModel');
-    var list = S.state.api.modelList || [];
+    var list = S.sortDzmmModelsForCards ? S.sortDzmmModelsForCards(S.state.api.modelList || []) : (S.state.api.modelList || []);
     var selected = S.state.api.model || '';
     if (!input) return;
     var html = '<option value="">自动选择默认模型</option>';
     list.forEach(function (id) {
-      html += '<option value="' + esc(id) + '">' + esc(id) + '</option>';
+      var label = id + (S.isRecommendedDzmmModel && S.isRecommendedDzmmModel(id) ? '  推荐' : '');
+      html += '<option value="' + esc(id) + '">' + esc(label) + '</option>';
     });
     if (selected && list.indexOf(selected) < 0) {
       html += '<option value="' + esc(selected) + '">' + esc(selected) + '</option>';
@@ -73,7 +75,7 @@
     try {
       var listed = await S.fetchDzmmModels();
       S.state.api.modelList = listed.models;
-      if (!S.state.api.model) S.state.api.model = listed.defaultModel || listed.models[0] || '';
+      if (!S.state.api.model) S.state.api.model = listed.models[0] || listed.defaultModel || '';
       S.persistApiSettings();
       S.renderDzmmModelInput();
       S.setSettingsStatus('已加载 ' + listed.models.length + ' 个 DZMM 模型');
