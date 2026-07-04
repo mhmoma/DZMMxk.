@@ -136,6 +136,8 @@
     S.syncTodoFormToProject(form);
     S.setTaskChecklistFromForm(form);
     S.renderFileTree();
+    S.state.chat.messages = [];
+    S.saveChat();
     S.sendChatMessage(md);
   };
 
