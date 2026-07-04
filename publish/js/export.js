@@ -4,8 +4,14 @@
     var a = document.createElement('a');
     a.href = url;
     a.download = filename;
+    a.rel = 'noopener';
+    a.style.display = 'none';
+    document.body.appendChild(a);
     a.click();
-    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    setTimeout(function () {
+      URL.revokeObjectURL(url);
+      a.remove();
+    }, 1000);
   }
 
   function safeName(name) {
@@ -43,7 +49,7 @@
     }
     try {
       var card = S.buildCard(S.state.project);
-      var coverBuf = S.getCoverBuffer(S.state.project);
+      var coverBuf = await S.getCoverBuffer(S.state.project);
       var outBuf = S.embedCardInPng(coverBuf, card);
       downloadBlob(new Blob([outBuf], { type: 'image/png' }), safeName(card.name) + '.png');
       return true;

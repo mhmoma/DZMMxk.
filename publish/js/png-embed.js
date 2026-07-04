@@ -82,6 +82,24 @@
     return canvas.toDataURL('image/png');
   }
 
+  function imageToPngDataUrl(dataUrl) {
+    return new Promise(function (resolve, reject) {
+      var img = new Image();
+      img.onload = function () {
+        var canvas = document.createElement('canvas');
+        canvas.width = img.naturalWidth || img.width || 400;
+        canvas.height = img.naturalHeight || img.height || 600;
+        var ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/png'));
+      };
+      img.onerror = function () {
+        reject(new Error('封面图片无法读取，请重新上传 jpg/png/webp 图片'));
+      };
+      img.src = dataUrl;
+    });
+  }
+
   S.embedCardInPng = function (pngBuffer, card) {
     var chunks = readChunks(pngBuffer);
     var filtered = chunks.filter(function (c) {
@@ -118,8 +136,9 @@
     return buf.buffer;
   };
 
-  S.getCoverBuffer = function (project) {
-    if (project.coverDataUrl) return S.dataUrlToBuffer(project.coverDataUrl);
-    return S.dataUrlToBuffer(defaultCoverPng());
+  S.getCoverBuffer = async function (project) {
+    var src = project.coverDataUrl || defaultCoverPng();
+    if (!/^data:image\/png[,;]/i.test(src)) src = await imageToPngDataUrl(src);
+    return S.dataUrlToBuffer(src);
   };
 })(window.DzmmStudio);

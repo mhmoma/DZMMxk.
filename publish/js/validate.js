@@ -12,10 +12,14 @@
       warnings.push('创作者注释建议不少于 20 字（上架展示）');
     }
 
-    var hasBook = S.listProjectFiles().some(function (fname) {
-      var body = S.getFile(project, fname);
-      return body && body.trim();
-    });
+    var hasBook = false;
+    try {
+      hasBook = S.buildBookConfigs(project).some(function (cfg) {
+        return cfg.enabled !== false && cfg.text && String(cfg.text).trim();
+      });
+    } catch (err) {
+      console.error('validate worldbook failed:', err.message, err.stack);
+    }
     if (!hasBook) errors.push('世界书为空：请填写背景、规则或角色设定');
 
     if (sec.opening && /\{\{user\}\}/.test(sec.opening)) {
