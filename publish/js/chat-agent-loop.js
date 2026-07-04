@@ -87,8 +87,9 @@
           var clean = (S.stripToolOutput ? S.stripToolOutput(msg.content) : S.stripToolBlocks(msg.content)).replace(/^✓ 工具已执行.*$/gm, '').trim();
           var auto = S.autoWriteNextTaskFile ? S.autoWriteNextTaskFile() : { ok: false };
           if (S.logToolEvent) S.logToolEvent({ tool: 'auto_write', status: auto.ok ? 'ok' : 'error', file: auto.file || '', message: auto.ok ? 'AI 未调用工具，系统自动写入任务文件' : '自动兜底写入失败' });
-          msg.content = auto.ok ? ((clean || '已完成写入') + '\n\n已自动生成并写入 ' + auto.file + '。') : (clean || '本轮未完成写入，请重新指定要修改的文件。');
-          if (auto.ok) msg.content += '\n\n✓ 工具已执行 1 个文件操作\n\n已完成当前文件。请检查，回复“继续”后我再处理下一项。';
+          msg.content = auto.ok
+            ? (S.state.taskExpectedForced ? '已完成指定文件修改。' : '已完成当前文件。请检查，回复“继续”后我再处理下一项。')
+            : (clean ? clean.slice(0, 160) + '\n\n本轮没有成功写入工作区。' : '本轮没有成功写入工作区，请重新发送“继续”或点名文件修改。');
           S.renderChat();
           break;
         }
@@ -159,9 +160,10 @@
         hidden: true
       });
       if (taskMode && writes > 0) {
-        msg.content += S.state.taskExpectedForced
-          ? '\n\n已完成指定文件修改。'
-          : '\n\n已完成当前文件。请检查，回复“继续”后我再处理下一项。';
+        msg.content = S.state.taskExpectedForced
+          ? '已完成指定文件修改。'
+          : '已完成当前文件。请检查，回复“继续”后我再处理下一项。';
+        if (partials) msg.content += '\n\n文件较长，已先保存当前生成内容。';
         S.renderChat();
         break;
       }

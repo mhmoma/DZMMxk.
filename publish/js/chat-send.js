@@ -51,29 +51,18 @@
     }
     return msg;
   }
-  function shouldHideContinue(text) {
-    var t = String(text || '').trim();
-    if (!/^(继续|下一步|继续下一项|可以|好|好的|行|嗯|同意|继续吧)$/.test(t)) return false;
-    if (S.state.taskChecklist && S.state.taskChecklist.length) return true;
-    for (var i = S.state.chat.messages.length - 1; i >= 0; i--) {
-      var m = S.state.chat.messages[i];
-      if (m.hidden) continue;
-      return m.role === 'assistant' && /回复[“"]继续[”"]/.test(String(m.content || ''));
-    }
-    return false;
-  }
   function partialContinueText(text) {
     var t = String(text || '').trim();
     if (!/^(继续|继续写|续写|接着写)$/.test(t) || !S.hasPartialDraft || !S.hasPartialDraft()) return '';
     var d = S.consumePartialDraft();
     return '继续刚才被截断的文件 `' + d.file + '`。请只输出 append_file 工具调用，把后续正文追加到该文件；不要重写已存在内容。';
   }
-  function directWorkspaceReply(text) {
-    if (!/^(查看|列出|显示|看看)?\s*工作区(文件)?$|^工作区文件$|^list files$/i.test(String(text || '').trim())) return '';
-    var files = S.listProjectFiles ? S.listProjectFiles() : [];
-    if (!files.length) return '工作区为空。';
-    return '工作区真实文件：\n' + files.map(function (f) { return '- `' + f + '`（' + ((S.wsRead && S.wsRead(f)) || '').length + ' 字）'; }).join('\n');
+  function pushVisiblePair(userText, reply) {
+    S.state.chat.messages.push({ role: 'user', content: String(userText).trim() });
+    S.state.chat.messages.push({ role: 'assistant', content: reply, streaming: false });
+    S.renderChat(); S.saveChat();
   }
+
   S.sendChatMessage = async function (text) {
     if (!text || !String(text).trim()) return;
     if (S.state.chat.isGenerating) {
@@ -81,37 +70,17 @@
       return;
     }
     if (S.flushActiveFile) S.flushActiveFile();
-    var direct = directWorkspaceReply(text);
-    if (direct) {
-      S.state.chat.messages.push({ role: 'user', content: String(text).trim() });
-      S.state.chat.messages.push({ role: 'assistant', content: direct, streaming: false });
-      S.renderChat(); S.saveChat();
-      return;
-    }
     var partialText = partialContinueText(text);
-    var hiddenContinue = !partialText && shouldHideContinue(text);
-    var nextFile = hiddenContinue && S.getNextPendingTaskFile ? S.getNextPendingTaskFile() : '';
-    var taskListText = !partialText && !hiddenContinue && String(text).trim().indexOf('# DZMM 角色卡创作任务清单') === 0;
-    if (hiddenContinue && !nextFile && S.state.taskChecklist && S.state.taskChecklist.length) {
-      S.state.chat.messages.push({ role: 'user', content: String(text).trim() });
-      S.state.chat.messages.push({ role: 'assistant', content: '当前任务清单没有下一个待写文件。需要修改某个文件时，请直接说文件名，例如“修改角色设定_主角.yaml”；如果只剩导出项，请直接使用导出 PNG。', streaming: false });
-      S.renderChat(); S.saveChat();
+    var intent = partialText ? { kind: 'partial', hidden: partialText } : (S.resolveTaskIntent ? S.resolveTaskIntent(text) : { kind: 'none' });
+    if (intent.kind === 'direct') {
+      pushVisiblePair(text, intent.reply);
       return;
     }
-    if (hiddenContinue && S.beginTaskTurn) S.beginTaskTurn(nextFile);
-    if (taskListText && S.beginTaskTurn) {
-      nextFile = S.getNextPendingTaskFile ? S.getNextPendingTaskFile() : '';
-      S.beginTaskTurn(nextFile);
+    if (intent.kind === 'start_task' || intent.kind === 'continue_task' || intent.kind === 'modify_file' || intent.kind === 'partial') {
       S.state.chat.messages.push({ role: 'user', content: String(text).trim() });
-      S.state.chat.messages.push({ role: 'user', content: '继续下一项：请按任务清单处理当前待办输出文件' + (nextFile ? ' `' + nextFile + '`' : '') + '，必须使用 write_file 工具块写入工作区。', hidden: true });
+      S.state.chat.messages.push({ role: 'user', content: intent.hidden, hidden: true });
     } else {
-      var directive = !partialText && !hiddenContinue && S.taskDirectiveFromUser ? S.taskDirectiveFromUser(text) : '';
-      if (directive) {
-        S.state.chat.messages.push({ role: 'user', content: String(text).trim() });
-        S.state.chat.messages.push({ role: 'user', content: directive, hidden: true });
-      } else {
-        S.state.chat.messages.push({ role: 'user', content: partialText || (hiddenContinue ? '继续下一项：请按任务清单处理下一个输出文件' + (nextFile ? ' `' + nextFile + '`' : '') + '，必须使用 write_file 工具块写入工作区。' : String(text).trim()), hidden: hiddenContinue || !!partialText });
-      }
+      S.state.chat.messages.push({ role: 'user', content: String(text).trim() });
     }
     S.state.chat.messages.push({ role: 'assistant', content: '', streaming: true });
     S.state.chat.isGenerating = true;
