@@ -330,3 +330,66 @@
   padding: 8px 10px;
   min-height: 36px;
 }
+
+@media (max-width: 1200px) and (min-width: 760px) and (min-aspect-ratio: 4/3) {
+  .field {
+    gap: 3px;
+    margin-bottom: 7px;
+  }
+
+  .field span,
+  .section-label,
+  .todo-chars-head {
+    font-size: 11px;
+  }
+
+  .field input,
+  .field select,
+  .field textarea,
+  #apiModelManual {
+    min-height: 30px;
+    padding: 5px 7px;
+    font-size: 12px;
+    border-radius: 7px;
+  }
+
+  .todo-form-body .field textarea {
+    min-height: 42px;
+  }
+
+  .todo-core {
+    padding: 6px;
+    margin-bottom: 6px;
+  }
+
+  .todo-group {
+    margin-bottom: 6px;
+  }
+
+  .todo-group summary {
+    min-height: 28px;
+    padding: 5px 7px;
+  }
+
+  .todo-chip-grid {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+
+  .todo-chip-grid label {
+    min-height: 28px;
+    padding: 4px 6px;
+    font-size: 11px;
+  }
+
+  .todo-char-card {
+    grid-template-columns: 1fr;
+    gap: 6px;
+    padding: 6px;
+  }
+
+  .todo-output-summary {
+    margin-top: 6px;
+    padding: 6px 7px;
+  }
+}

@@ -274,3 +274,79 @@
     min-height: 320px;
   }
 }
+
+@media (max-width: 1200px) and (min-width: 760px) and (min-aspect-ratio: 4/3) {
+  body {
+    overflow: hidden;
+  }
+
+  .topbar {
+    padding: 6px 8px;
+    gap: 8px;
+  }
+
+  .brand-title {
+    display: none;
+  }
+
+  .topbar-actions {
+    gap: 5px;
+  }
+
+  .topbar-actions .btn,
+  .settings-btn {
+    min-height: 28px;
+    padding: 4px 7px;
+    font-size: 11px;
+  }
+
+  .workspace,
+  .workspace-4 {
+    grid-template-columns: minmax(170px, 0.72fr) minmax(250px, 0.95fr) minmax(330px, 1.35fr);
+    gap: 7px;
+    padding: 7px;
+    overflow: hidden;
+  }
+
+  .panel {
+    min-height: 0;
+    border-radius: 8px;
+  }
+
+  .panel-head {
+    min-height: 34px;
+    padding: 6px 8px;
+  }
+
+  .panel-head h2 {
+    font-size: 13px;
+  }
+
+  .panel-head-actions {
+    gap: 5px;
+  }
+
+  .todo-panel .panel-body,
+  .workspace-preview-pane {
+    padding: 7px;
+  }
+
+  .file-tree {
+    width: min(150px, 30%);
+    min-width: 104px;
+    padding: 6px;
+  }
+
+  .file-item {
+    padding: 6px 7px;
+    font-size: 11px;
+  }
+
+  .file-editor-head {
+    padding: 6px 8px;
+  }
+
+  .file-editor-area {
+    min-height: 0;
+  }
+}
