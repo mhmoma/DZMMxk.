@@ -121,26 +121,36 @@
       calls = limited.calls;
       var results = [];
       var writes = 0;
+      var failures = 0;
       calls.forEach(function (call) {
-        if (S.isMutatingTool ? S.isMutatingTool(call.name) : call.name === 'write_file') writes++;
-        results.push({ name: call.name, result: S.executeTool(call) });
+        var result = S.executeTool(call);
+        var mut = S.isMutatingTool ? S.isMutatingTool(call.name) : call.name === 'write_file';
+        var ok = !mut || (S.isToolResultSuccess ? S.isToolResultSuccess(result) : /^已/.test(String(result)));
+        if (mut && ok) writes++;
+        if (mut && !ok) failures++;
+        results.push({ name: call.name, result: result });
       });
 
       var visible = S.stripToolOutput ? S.stripToolOutput(msg.content) : S.stripToolBlocks(msg.content);
       if (writes > 0) {
         visible += (visible ? '\n\n' : '') + '✓ 工具已执行 ' + writes + ' 个文件操作';
         if (limited.skipped) visible += '\n\n已进入单步模式，跳过后续 ' + limited.skipped + ' 个工具调用。';
+      } else if (failures > 0) {
+        visible += (visible ? '\n\n' : '') + '⚠ 工具执行失败，已把错误回传给 AI 重试';
       } else if (!visible) {
         visible = '（正在调用工具…）';
       }
       msg.content = visible;
 
+      var nextHint = '如果任务未完成，请继续输出下一轮 JSON 工具调用；如果已完成，请用普通中文总结。';
+      if (failures > 0) {
+        nextHint = '刚才的文件操作失败了。请根据错误原因重试；创建完整文件优先使用 write_file 工具块，并提供完整正文。';
+      } else if (taskMode && writes > 0) {
+        nextHint = '单步模式：本轮已完成一个文件操作。等待用户回复“继续”后再进行下一项。';
+      }
       S.state.chat.messages.push({
         role: 'user',
-        content: '【工具执行结果】\n' + S.formatToolResults(results) +
-          (taskMode && writes > 0
-            ? '\n\n单步模式：本轮已完成一个文件操作。等待用户回复“继续”后再进行下一项。'
-            : '\n\n如果任务未完成，请继续输出下一轮 JSON 工具调用；如果已完成，请用普通中文总结。'),
+        content: '【工具执行结果】\n' + S.formatToolResults(results) + '\n\n' + nextHint,
         hidden: true
       });
 

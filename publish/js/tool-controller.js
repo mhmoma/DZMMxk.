@@ -108,6 +108,11 @@
     return !!MUTATING[name];
   };
 
+  S.isToolResultSuccess = function (result) {
+    var s = String(result || '');
+    return /^已(写入|精确替换|追加|删除)/.test(s) || /^已在 .+插入内容/.test(s);
+  };
+
   S.needsToolJsonRepair = function (text) {
     var s = String(text || '');
     if (!/tool_call|tool_calls|"\s*tool\s*"|模式\s*[:：]\s*工具/.test(s)) return false;

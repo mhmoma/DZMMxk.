@@ -74,10 +74,17 @@
       var fn = args.path;
       if (!fn) return '错误: 缺少 path';
       var content = args.content != null ? args.content : '';
+      if (!String(content).trim()) return '错误: write_file content 为空，请提供完整文件正文';
       var ok = S.wsWrite(fn, content, {
         source: 'ai',
         select: !S.state.activeFile || S.state.activeFile === fn
       });
+      if (!ok) {
+        var expected = S.sanitizeWriteBody ? S.sanitizeWriteBody(content, fn) : String(content);
+        if (expected !== null && S.wsRead(fn) === expected) {
+          return '已写入 ' + fn + '（内容已存在）';
+        }
+      }
       if (!ok) return '未写入 ' + fn + '：文件名无效、内容未变化或格式校验未通过';
       return '已写入 ' + fn + '（' + content.length + ' 字）';
     }
