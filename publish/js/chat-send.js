@@ -78,9 +78,12 @@
     if (S.flushActiveFile) S.flushActiveFile();
 
     var hiddenContinue = shouldHideContinue(text);
+    var nextFile = hiddenContinue && S.getNextPendingTaskFile ? S.getNextPendingTaskFile() : '';
     S.state.chat.messages.push({
       role: 'user',
-      content: hiddenContinue ? '继续下一项：请按任务清单处理下一个输出文件。' : String(text).trim(),
+      content: hiddenContinue
+        ? '继续下一项：请按任务清单处理下一个输出文件' + (nextFile ? ' `' + nextFile + '`' : '') + '，必须使用 write_file 工具块写入工作区。'
+        : String(text).trim(),
       hidden: hiddenContinue
     });
     S.state.chat.messages.push({ role: 'assistant', content: '', streaming: true });

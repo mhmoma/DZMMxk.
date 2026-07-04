@@ -86,10 +86,12 @@
       var taskMode = hasTaskChecklist();
       var calls = S.collectToolCalls ? S.collectToolCalls(msg.content) : S.parseToolCalls(msg.content);
       if (!calls.length) {
-        if (round < 2 && S.needsToolJsonRepair && S.needsToolJsonRepair(msg.content)) {
+        if (taskMode) {
+          var clean = S.stripToolOutput ? S.stripToolOutput(msg.content) : S.stripToolBlocks(msg.content);
+          msg.content = (clean || 'AI 没有调用工具') + '\n\n⚠ 本轮没有写入工作区，已强制要求 AI 重试工具调用。';
           S.state.chat.messages.push({
             role: 'user',
-            content: '【工具协议错误】JSON 未闭合或格式错误。读取/搜索可用 JSON；如果要创建完整文件，请改用 write_file 工具块：<<<TOOL:write_file>>>\\npath: 文件名\\n---\\n完整内容\\n<<<END_TOOL>>>。不要把长正文塞进 JSON content。',
+            content: S.buildTaskToolRetryPrompt ? S.buildTaskToolRetryPrompt() : '必须使用 write_file 工具块写入下一个任务文件。',
             hidden: true
           });
           S.state.chat.messages.push({ role: 'assistant', content: '', streaming: true });
@@ -100,10 +102,10 @@
           round++;
           continue;
         }
-        if (round === 0 && taskMode) {
+        if (round < 2 && S.needsToolJsonRepair && S.needsToolJsonRepair(msg.content)) {
           S.state.chat.messages.push({
             role: 'user',
-            content: '提醒：如果本轮需要创建或更新工作区文件，请使用 JSON 工具调用；普通聊天文字不会写入工作区。',
+            content: '【工具协议错误】JSON 未闭合或格式错误。读取/搜索可用 JSON；如果要创建完整文件，请改用 write_file 工具块：<<<TOOL:write_file>>>\\npath: 文件名\\n---\\n完整内容\\n<<<END_TOOL>>>。不要把长正文塞进 JSON content。',
             hidden: true
           });
           S.state.chat.messages.push({ role: 'assistant', content: '', streaming: true });

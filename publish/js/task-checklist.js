@@ -89,6 +89,31 @@
     S.bindTaskChecklistDrag();
   };
 
+  S.getNextPendingTaskFile = function () {
+    S.syncTaskChecklist();
+    var list = S.state.taskChecklist || [];
+    for (var i = 0; i < list.length; i++) {
+      if (!list[i].done && list[i].file) return list[i].file;
+    }
+    return '';
+  };
+
+  S.buildTaskToolRetryPrompt = function () {
+    var file = S.getNextPendingTaskFile ? S.getNextPendingTaskFile() : '';
+    return [
+      '【强制工具执行】',
+      '你刚才没有写入工作区文件，普通回复无效。',
+      file ? '本轮只处理这个输出文件：`' + file + '`。' : '本轮只处理下一个未完成输出文件。',
+      '必须立即输出 write_file 工具块，不要解释、不要说“我将创建”。',
+      '格式：',
+      '<<<TOOL:write_file>>>',
+      'path: ' + (file || '文件名.yaml'),
+      '---',
+      '完整文件正文',
+      '<<<END_TOOL>>>'
+    ].join('\n');
+  };
+
   function esc(s) {
     return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
   }
