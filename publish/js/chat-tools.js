@@ -47,6 +47,14 @@
     return {};
   };
 
+  function readAnyFile(path) {
+    var p = String(path || '').trim().replace(/\\/g, '/');
+    if (p.indexOf('基础模板/') === 0 && S.getBuiltinTemplate) {
+      return S.getBuiltinTemplate(p.split('/').pop());
+    }
+    return S.wsRead(path);
+  }
+
   S.searchProjectFiles = function (query) {
     var files = S.listProjectFiles();
     var esc = String(query || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -79,13 +87,13 @@
     if (name === 'read_file') {
       var path = args.path;
       if (!path) return '错误: 缺少 path';
-      var body = S.wsRead(path);
+      var body = readAnyFile(path);
       return body ? '文件: ' + path + '\n---\n' + body : '(文件不存在或为空)';
     }
     if (name === 'read_file_lines') {
       var lp = args.path;
       if (!lp) return '错误: 缺少 path';
-      var lb = S.wsRead(lp);
+      var lb = readAnyFile(lp);
       if (!lb) return '(文件不存在或为空)';
       var rows = lb.split('\n');
       var start = Math.max(1, parseInt(args.start, 10) || 1);
