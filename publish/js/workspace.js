@@ -102,6 +102,7 @@
 
     persist();
     notify(name, opts);
+    if (S.renderTaskChecklist) S.renderTaskChecklist();
     return true;
   };
 

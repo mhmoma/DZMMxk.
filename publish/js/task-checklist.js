@@ -30,6 +30,7 @@
 
   S.setTaskChecklistFromForm = function (form) {
     S.state.taskChecklist = S.buildChecklistFromForm(form);
+    S.syncTaskChecklist();
     S.saveTaskChecklist();
     S.renderTaskChecklist();
   };
@@ -47,12 +48,16 @@
   S.syncTaskChecklist = function () {
     var list = S.state.taskChecklist;
     if (!list || !list.length) return;
+    var valid = S.validateProject ? S.validateProject(S.state.project) : { ok: false };
     list.forEach(function (item) {
       if (item.virtual === 'yaml') {
-        item.done = S.validateProject(S.state.project).ok;
+        item.done = !!valid.ok;
         return;
       }
-      if (item.virtual === 'png') return;
+      if (item.virtual === 'png') {
+        item.done = !!(valid.ok && S.state.project.coverDataUrl);
+        return;
+      }
       if (!item.file) return;
       var body = S.wsRead ? S.wsRead(item.file) : '';
       item.done = !!(body && body.trim().length >= 8);
@@ -63,6 +68,7 @@
   S.renderTaskChecklist = function () {
     var box = document.getElementById('chatTaskChecklist');
     if (!box) return;
+    S.syncTaskChecklist();
     var list = S.state.taskChecklist;
     if (!list || !list.length) {
       box.hidden = true;
@@ -90,7 +96,6 @@
   S.initTaskChecklist = function () {
     if (S.wsOnChange) {
       S.wsOnChange(function () {
-        S.syncTaskChecklist();
         S.renderTaskChecklist();
       });
     }
