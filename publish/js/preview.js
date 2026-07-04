@@ -94,6 +94,7 @@
     var key = S.bookSettingKey ? S.bookSettingKey(cfg) : (cfg.file || cfg.comment);
     var keys = (cfg.keys || []).join(', ');
     var constant = cfg.constant !== false;
+    var enabled = cfg.enabled !== false;
     return '<details class="wb-entry">' +
       '<summary class="wb-summary">' +
         '<span class="wb-caret">▶</span>' +
@@ -102,6 +103,7 @@
         '<span class="wb-meta">order ' + esc(cfg.insertion_order) + ' · ' + esc(String((cfg.text || '').length)) + ' 字</span>' +
       '</summary>' +
       '<div class="wb-controls">' +
+        '<label class="wb-toggle"><input type="checkbox" data-wb-field="enabled" data-wb-key="' + escAttr(key) + '"' + (enabled ? ' checked' : '') + '> 启用</label>' +
         '<label class="wb-toggle"><input type="checkbox" data-wb-field="constant" data-wb-key="' + escAttr(key) + '"' + (constant ? ' checked' : '') + '> 常驻</label>' +
         '<label class="wb-keywords"><span>关键词</span><input data-wb-field="keys" data-wb-key="' + escAttr(key) + '" value="' + escAttr(keys) + '" placeholder="多个词用逗号分隔"></label>' +
         '<span class="wb-help">' + (constant ? '当前会常驻注入；取消常驻后按关键词触发。' : '当前按关键词触发；无关键词时可能不会注入。') + '</span>' +
@@ -117,7 +119,7 @@
       var eventName = field === 'keys' ? 'change' : 'change';
       el.addEventListener(eventName, function () {
         var patch = {};
-        patch[field] = field === 'constant' ? el.checked : S.splitBookKeys(el.value);
+        patch[field] = field === 'constant' || field === 'enabled' ? el.checked : S.splitBookKeys(el.value);
         if (S.patchBookSetting) S.patchBookSetting(key, patch);
       });
     });

@@ -22,6 +22,7 @@
 
   function autoBookPosition(fname) {
     if (fname.indexOf('角色设定_') === 0 || fname.indexOf('对话') >= 0) return 'after_char';
+    if (/^(人物|NPC|关系)[_-]?/.test(fname)) return 'after_char';
     return 'before_char';
   }
 
@@ -32,6 +33,8 @@
     var sec = project.sections;
     var cardType = project.meta.cardType || 'single';
     var used = {};
+    var beforeOrder = 1;
+    var afterOrder = 1;
 
     function mark(fname) {
       used[fname] = true;
@@ -46,7 +49,7 @@
       pushConfig({
         file: '生成器设定.yaml',
         comment: '生成器设定', contentPath: base + '生成器设定.yaml', text: sec.generator,
-        position: 'before_char', insertion_order: 1, depth: 4, role: 0
+        position: 'before_char', insertion_order: beforeOrder++, depth: 4, role: 0
       });
     }
 
@@ -54,14 +57,14 @@
       pushConfig({
         file: '背景设定.yaml',
         comment: '背景设定', contentPath: base + '背景设定.yaml', text: sec.background,
-        position: 'before_char', insertion_order: 1, depth: 4, role: 0
+        position: 'before_char', insertion_order: beforeOrder++, depth: 4, role: 0
       });
     }
     if (sec.rules.trim()) {
       pushConfig({
         file: '规则.yaml',
         comment: '规则', contentPath: base + '规则.yaml', text: sec.rules,
-        position: 'before_char', insertion_order: 2, depth: 4, role: 0
+        position: 'before_char', insertion_order: beforeOrder++, depth: 4, role: 0
       });
     }
     project.characters.forEach(function (ch, i) {
@@ -72,15 +75,14 @@
         comment: S.charBookComment(ch, i),
         contentPath: base + file,
         text: ch.content,
-        position: 'after_char', insertion_order: i + 1, depth: 4, role: 0
+        position: 'after_char', insertion_order: afterOrder++, depth: 4, role: 0
       });
     });
     if (sec.dialogue.trim()) {
-      var dlgOrder = Math.max(project.characters.filter(function (c) { return c.content.trim(); }).length, 0) + 1;
       pushConfig({
         file: '对话示例.md',
         comment: '对话补充', contentPath: base + '对话示例.md', text: sec.dialogue,
-        position: 'after_char', insertion_order: dlgOrder, depth: 4, role: 0
+        position: 'after_char', insertion_order: afterOrder++, depth: 4, role: 0
       });
     }
     ['开场白.md', '情景.yaml', '创作者注释.md'].forEach(mark);
@@ -90,14 +92,13 @@
       var text = S.getFile(project, fname);
       if (!text || !String(text).trim()) return;
       var position = autoBookPosition(fname);
-      var samePosCount = list.filter(function (cfg) { return cfg.position === position; }).length;
       pushConfig({
         file: fname,
         comment: cleanComment(fname),
         contentPath: base + fname,
         text: text,
         position: position,
-        insertion_order: position === 'after_char' ? samePosCount + 1 : samePosCount + 1,
+        insertion_order: position === 'after_char' ? afterOrder++ : beforeOrder++,
         depth: 4,
         role: 0
       });
@@ -158,7 +159,7 @@
     S.buildBookConfigs(project).forEach(function (cfg) {
       lines.push('    - comment: ' + S.yamlQuote(cfg.comment));
       lines.push('      content: ' + cfg.contentPath);
-      lines.push('      enabled: true');
+      lines.push('      enabled: ' + (cfg.enabled === false ? 'false' : 'true'));
       lines.push('      position: ' + cfg.position);
       lines.push('      insertion_order: ' + cfg.insertion_order);
       lines.push('      depth: ' + cfg.depth);

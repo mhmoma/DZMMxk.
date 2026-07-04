@@ -98,7 +98,7 @@
       }
       if (!fname) fname = (e.comment || '世界书条目') + '.yaml';
       files[fname] = e.content;
-      bookSettings[fname] = { constant: e.constant !== false, keys: Array.isArray(e.keys) ? e.keys : [] };
+      bookSettings[fname] = { enabled: e.enabled !== false, constant: e.constant !== false, keys: Array.isArray(e.keys) ? e.keys : [] };
     });
     if (data.first_mes || card.first_mes) files['开场白.md'] = data.first_mes || card.first_mes;
     if (data.scenario || card.scenario) files['情景.yaml'] = data.scenario || card.scenario;
