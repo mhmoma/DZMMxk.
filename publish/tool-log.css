@@ -1,0 +1,53 @@
+.chat-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tool-log-panel {
+  max-height: 180px;
+  flex-shrink: 0;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  background: rgba(15, 23, 42, 0.55);
+}
+
+.tool-log-empty {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.tool-log-item {
+  padding: 7px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+}
+
+.tool-log-item:last-child {
+  border-bottom: none;
+}
+
+.tool-log-item strong,
+.tool-log-item code,
+.tool-log-time {
+  margin-right: 6px;
+}
+
+.tool-log-item code {
+  color: var(--accent);
+}
+
+.tool-log-item p {
+  margin: 4px 0 0;
+  color: var(--text-muted);
+  word-break: break-word;
+}
+
+.tool-log-item.error p {
+  color: var(--danger);
+}
+
+.tool-log-item.partial p {
+  color: #fbbf24;
+}

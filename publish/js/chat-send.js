@@ -68,6 +68,13 @@
     return false;
   }
 
+  function partialContinueText(text) {
+    var t = String(text || '').trim();
+    if (!/^(继续|继续写|续写|接着写)$/.test(t) || !S.hasPartialDraft || !S.hasPartialDraft()) return '';
+    var d = S.consumePartialDraft();
+    return '继续刚才被截断的文件 `' + d.file + '`。请只输出 append_file 工具调用，把后续正文追加到该文件；不要重写已存在内容。';
+  }
+
   S.sendChatMessage = async function (text) {
     if (!text || !String(text).trim()) return;
     if (S.state.chat.isGenerating) {
@@ -77,14 +84,15 @@
 
     if (S.flushActiveFile) S.flushActiveFile();
 
-    var hiddenContinue = shouldHideContinue(text);
+    var partialText = partialContinueText(text);
+    var hiddenContinue = !partialText && shouldHideContinue(text);
     var nextFile = hiddenContinue && S.getNextPendingTaskFile ? S.getNextPendingTaskFile() : '';
     S.state.chat.messages.push({
       role: 'user',
-      content: hiddenContinue
+      content: partialText || (hiddenContinue
         ? '继续下一项：请按任务清单处理下一个输出文件' + (nextFile ? ' `' + nextFile + '`' : '') + '，必须使用 write_file 工具块写入工作区。'
-        : String(text).trim(),
-      hidden: hiddenContinue
+        : String(text).trim()),
+      hidden: hiddenContinue || !!partialText
     });
     S.state.chat.messages.push({ role: 'assistant', content: '', streaming: true });
     S.state.chat.isGenerating = true;

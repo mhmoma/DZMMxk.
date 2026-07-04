@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="./layout.css">
   <link rel="stylesheet" href="./panels.css">
   <link rel="stylesheet" href="./forms.css">
+  <link rel="stylesheet" href="./tool-log.css">
 </head>
 <body>
   <header class="topbar">
@@ -145,9 +146,13 @@
     <section class="panel chat-panel" id="chatPanel">
       <div class="panel-head chat-head-minimal">
         <h2>对话</h2>
-        <span class="chat-status-dot" id="chatStatus" data-state="idle"></span>
+        <div class="chat-head-actions">
+          <button type="button" class="btn ghost small" id="btnToolLog">工具日志</button>
+          <span class="chat-status-dot" id="chatStatus" data-state="idle"></span>
+        </div>
       </div>
       <div class="chat-task-bar scroll-area" id="chatTaskChecklist" hidden></div>
+      <div class="tool-log-panel scroll-area" id="toolLogPanel" hidden></div>
       <div class="chat-messages scroll-area" id="chatMessages"></div>
       <div class="chat-compose">
         <textarea id="chatInput" class="chat-input" rows="3" placeholder="描述你想改什么，例如：背景故事太单薄，帮我加强一下…"></textarea>
@@ -229,7 +234,9 @@
   <script src="./js/tool-controller.js"></script>
   <script src="./js/ws-guard.js"></script>
   <script src="./js/workspace.js"></script>
+  <script src="./js/tool-log.js"></script>
   <script src="./js/task-autofill.js"></script>
+  <script src="./js/task-state.js"></script>
   <script src="./js/chat-agent.js"></script>
   <script src="./js/openai-api.js"></script>
   <script src="./js/dzmm-api.js"></script>

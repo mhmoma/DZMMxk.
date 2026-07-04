@@ -7,6 +7,7 @@
     S.bindTodoSend();
     S.initPreview();
     S.initChat();
+    if (S.initToolLog) S.initToolLog();
 
     S.state.project = await S.loadProject();
     if (S.wsInitFromProject) S.wsInitFromProject(S.state.project);

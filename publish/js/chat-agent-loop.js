@@ -21,13 +21,7 @@
   }
 
   function hasTaskChecklist() {
-    for (var i = S.state.chat.messages.length - 1; i >= 0; i--) {
-      var m = S.state.chat.messages[i];
-      if (m.role !== 'user') continue;
-      var c = String(m.content || '');
-      return c.indexOf('# DZMM 角色卡创作任务清单') === 0 || c.indexOf('继续下一项：') === 0;
-    }
-    return false;
+    return S.isTaskTurn ? S.isTaskTurn() : false;
   }
 
   function limitTaskCalls(calls) {
@@ -93,6 +87,7 @@
         if (taskMode) {
           var clean = (S.stripToolOutput ? S.stripToolOutput(msg.content) : S.stripToolBlocks(msg.content)).replace(/^✓ 工具已执行.*$/gm, '').trim();
           var auto = S.autoWriteNextTaskFile ? S.autoWriteNextTaskFile() : { ok: false };
+          if (S.logToolEvent) S.logToolEvent({ tool: 'auto_write', status: auto.ok ? 'ok' : 'error', file: auto.file || '', message: auto.ok ? 'AI 未调用工具，系统自动写入任务文件' : '自动兜底写入失败' });
           msg.content = (clean || 'AI 没有调用工具') + '\n\n⚠ AI 未写入工作区，' + (auto.ok ? '已自动生成并写入 ' + auto.file + '。' : '自动兜底写入失败。');
           if (auto.ok) msg.content += '\n\n✓ 工具已执行 1 个文件操作\n\n已完成当前文件。请检查，回复“继续”后我再处理下一项。';
           S.renderChat();
@@ -127,7 +122,14 @@
         var ok = !mut || (S.isToolResultSuccess ? S.isToolResultSuccess(result) : /^已/.test(String(result)));
         if (mut && ok) writes++;
         if (mut && !ok) failures++;
-        if (mut && ok && call.partial) partials++;
+        if (mut && ok && call.partial) {
+          partials++;
+          if (S.markPartialDraft) S.markPartialDraft((S.parseToolArgs(call.name, call.raw) || {}).path);
+        }
+        if (S.logToolEvent && mut) S.logToolEvent({
+          tool: call.name, status: ok ? (call.partial ? 'partial' : 'ok') : 'error',
+          file: (S.parseToolArgs(call.name, call.raw) || {}).path || '', message: result
+        });
         results.push({ name: call.name, result: result });
       });
 
