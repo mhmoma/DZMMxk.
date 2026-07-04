@@ -119,6 +119,45 @@
   padding: 8px 10px;
 }
 
+.download-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 130;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  background: rgba(0, 0, 0, 0.5);
+}
+
+.download-panel {
+  width: min(420px, 100%);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  padding: 16px;
+  box-shadow: 0 22px 56px rgba(0, 0, 0, 0.42);
+}
+
+.download-panel h3 {
+  margin: 0 0 8px;
+  font-size: 16px;
+}
+
+.download-panel p {
+  margin: 0 0 12px;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.download-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
 .app-dialog-actions {
   display: flex;
   justify-content: flex-end;
