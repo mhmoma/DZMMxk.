@@ -1,7 +1,7 @@
 (function (S) {
   S.saveChat = function () {
     return S._kvPut(S.CHAT_STORAGE_KEY, {
-      messages: S.state.chat.messages.filter(function (m) { return !m.streaming; }),
+      messages: S.state.chat.messages.filter(function (m) { return !m.streaming && !m.hidden; }),
       isGenerating: false
     });
   };

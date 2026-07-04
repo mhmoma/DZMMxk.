@@ -13,6 +13,7 @@
       html = '<div class="chat-empty">在这里与 AI 对话。</div>';
     } else {
       S.state.chat.messages.forEach(function (m) {
+        if (m.hidden) return;
         var cls = 'chat-bubble ' + m.role + (m.streaming ? ' streaming' : '');
         var body = m.role === 'user' && m.content.indexOf('【工具执行结果】') === 0 ? '[工具结果]' : m.content;
         if (m.role === 'assistant' && body) {
