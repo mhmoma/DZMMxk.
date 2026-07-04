@@ -1,42 +1,4 @@
 (function (S) {
-  S.TOOL_PROMPT = [
-    '【工作区工具 · 浏览器会执行】',
-    '工具说明：',
-    '1. 只有 write_file 工具块会写入工作区；普通聊天文字只会显示在对话里。',
-    '2. 当你决定创建或更新文件时，请使用 write_file 工具块。',
-    '3. 一次回复可以包含一个或多个 write_file 工具块。',
-    '4. 文件路径使用清单中的输出文件名，例如 背景设定.yaml。',
-    '5. 修改已有文件时，建议先 read_file 或 search_files，再用 replace_in_file 做精确替换。',
-    '工具格式：',
-    '<<<TOOL:list_files>>>',
-    '{}',
-    '<<<END_TOOL>>>',
-    '<<<TOOL:read_file>>>',
-    '{"path":"文件名"}',
-    '<<<END_TOOL>>>',
-    '<<<TOOL:read_file_lines>>>',
-    '{"path":"文件名","start":1,"end":80}',
-    '<<<END_TOOL>>>',
-    '<<<TOOL:search_files>>>',
-    '{"query":"关键词"}',
-    '<<<END_TOOL>>>',
-    '<<<TOOL:write_file>>>',
-    'path: 文件名',
-    '---',
-    '文件完整内容',
-    '<<<END_TOOL>>>',
-    '<<<TOOL:replace_in_file>>>',
-    '{"path":"文件名","find":"要替换的原文","replace":"替换后的文本"}',
-    '<<<END_TOOL>>>',
-    '<<<TOOL:insert_in_file>>>',
-    '{"path":"文件名","anchor":"精确锚点文本","position":"after","text":"要插入的文本"}',
-    '<<<END_TOOL>>>',
-    '<<<TOOL:append_file>>>',
-    '{"path":"文件名","text":"追加到文件末尾的文本"}',
-    '<<<END_TOOL>>>',
-    '兼容：===FILE:文件名=== ... ===END==='
-  ].join('\n');
-
   S.parseToolCalls = function (text) {
     var calls = [];
     var re = /<<<TOOL[:：]\s*([a-z_]+)>>>\s*([\s\S]*?)<<<END_TOOL>>>/g;
@@ -168,6 +130,12 @@
       var aChanged = S.wsWrite(aPath, aBody + sep + aText, { source: 'ai', select: aActive === aPath });
       if (!aChanged) return '未追加 ' + aPath + '：文件名无效、内容未变化或格式校验未通过';
       return '已追加 ' + aPath + '（' + aText.length + ' 字）';
+    }
+    if (name === 'delete_file') {
+      var dPath = args.path;
+      if (!dPath) return '错误: 缺少 path';
+      if (!S.wsDelete || !S.wsDelete(dPath, { source: 'ai' })) return '错误: 文件不存在或无法删除: ' + dPath;
+      return '已删除 ' + dPath;
     }
     if (name === 'search_files') {
       return S.searchProjectFiles(args.query);

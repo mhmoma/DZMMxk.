@@ -1,0 +1,118 @@
+(function (S) {
+  var MUTATING = {
+    write_file: true,
+    replace_in_file: true,
+    insert_in_file: true,
+    append_file: true,
+    delete_file: true
+  };
+
+  S.TOOL_PROMPT = [
+    '【真实工作区工具 · 浏览器会执行】',
+    '需要读取、搜索、创建、修改或删除文件时，必须调用工具；普通聊天文字不会写入工作区。',
+    '优先使用结构化 JSON 工具协议。调用工具时，本轮只输出 JSON，不要夹杂解释、Markdown 标题或自然语言。',
+    '',
+    '单个工具调用：',
+    '{"mode":"tool_call","tool":"read_file","args":{"path":"背景设定.yaml"}}',
+    '',
+    '多个工具调用：',
+    '{"mode":"tool_calls","calls":[{"tool":"read_file","args":{"path":"背景设定.yaml"}},{"tool":"write_file","args":{"path":"规则.yaml","content":"文件完整内容"}}]}',
+    '',
+    '可用工具：',
+    '- list_files args: {}',
+    '- read_file args: {"path":"文件名"}',
+    '- read_file_lines args: {"path":"文件名","start":1,"end":80}',
+    '- search_files args: {"query":"关键词"}',
+    '- write_file args: {"path":"文件名","content":"文件完整内容"}',
+    '- replace_in_file args: {"path":"文件名","find":"唯一原文","replace":"替换文本"}',
+    '- insert_in_file args: {"path":"文件名","anchor":"唯一锚点","position":"before|after","text":"插入文本"}',
+    '- append_file args: {"path":"文件名","text":"追加文本"}',
+    '- delete_file args: {"path":"文件名"}',
+    '',
+    '工作流程：',
+    '1. 修改已有文件前，先 read_file / read_file_lines / search_files。',
+    '2. 新建或完整覆盖用 write_file；小范围修改用 replace_in_file / insert_in_file / append_file。',
+    '3. 工具执行结果会回传给你；如果任务未完成，继续输出下一轮 JSON 工具调用。',
+    '4. 只有全部任务完成后，才用普通中文总结。',
+    '',
+    '兼容旧格式：<<<TOOL:name>>>...<<<END_TOOL>>>，但优先使用 JSON。'
+  ].join('\n');
+
+  function tryJson(raw) {
+    try { return JSON.parse(raw); } catch (_) { /* fallback */ }
+    try { return JSON.parse(String(raw).replace(/：/g, ':')); } catch (_) { return null; }
+  }
+
+  function normalize(obj) {
+    var calls = [];
+    if (!obj) return calls;
+    if (Array.isArray(obj)) {
+      obj.forEach(function (it) { calls = calls.concat(normalize(it)); });
+      return calls;
+    }
+    var list = obj.calls || obj.tool_calls;
+    if (Array.isArray(list)) {
+      list.forEach(function (it) { calls = calls.concat(normalize(it)); });
+      return calls;
+    }
+    var tool = obj.tool || obj.name;
+    if ((obj.mode === 'tool_call' || tool) && tool) {
+      calls.push({ name: String(tool), raw: JSON.stringify(obj.args || {}), structured: true });
+    }
+    return calls;
+  }
+
+  function jsonBlocks(text) {
+    var blocks = [];
+    String(text || '').replace(/```(?:json)?\s*([\s\S]*?)```/gi, function (_, body) {
+      blocks.push(body.trim());
+      return '';
+    });
+    return blocks;
+  }
+
+  S.parseStructuredToolCalls = function (text) {
+    var src = String(text || '').trim();
+    var calls = [];
+    jsonBlocks(src).forEach(function (body) {
+      calls = calls.concat(normalize(tryJson(body)));
+    });
+    if (calls.length) return calls;
+    calls = normalize(tryJson(src));
+    if (calls.length) return calls;
+    var first = src.indexOf('{');
+    var last = src.lastIndexOf('}');
+    if (first >= 0 && last > first) calls = normalize(tryJson(src.slice(first, last + 1)));
+    return calls;
+  };
+
+  S.collectToolCalls = function (text) {
+    var structured = S.parseStructuredToolCalls(text);
+    if (structured.length) return structured;
+    return S.parseToolCalls ? S.parseToolCalls(text) : [];
+  };
+
+  S.isMutatingTool = function (name) {
+    return !!MUTATING[name];
+  };
+
+  S.needsToolJsonRepair = function (text) {
+    var s = String(text || '');
+    if (!/tool_call|tool_calls|"\s*tool\s*"|模式\s*[:：]\s*工具/.test(s)) return false;
+    return !S.collectToolCalls(s).length;
+  };
+
+  S.stripToolOutput = function (text) {
+    var src = S.stripToolBlocks ? S.stripToolBlocks(text) : String(text || '');
+    src = src.replace(/```(?:json)?\s*([\s\S]*?)```/gi, function (block, body) {
+      return normalize(tryJson(body)).length ? '' : block;
+    }).trim();
+    if (normalize(tryJson(src)).length) return '';
+    var first = src.indexOf('{');
+    var last = src.lastIndexOf('}');
+    if (first >= 0 && last > first && normalize(tryJson(src.slice(first, last + 1))).length) {
+      return (src.slice(0, first) + src.slice(last + 1)).trim();
+    }
+    return src;
+  };
+})(window.DzmmStudio);

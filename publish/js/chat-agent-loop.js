@@ -68,12 +68,26 @@
       var pending = S.state.chat.messages[assistantIdx];
       if (pending && pending.streaming) finishAssistantTurn(assistantIdx, S._applyCache);
 
-      var calls = S.parseToolCalls(msg.content);
+      var calls = S.collectToolCalls ? S.collectToolCalls(msg.content) : S.parseToolCalls(msg.content);
       if (!calls.length) {
+        if (round < 2 && S.needsToolJsonRepair && S.needsToolJsonRepair(msg.content)) {
+          S.state.chat.messages.push({
+            role: 'user',
+            content: '【工具协议错误】请只输出合法 JSON 工具调用，不要解释。格式：{"mode":"tool_call","tool":"list_files","args":{}}',
+            hidden: true
+          });
+          S.state.chat.messages.push({ role: 'assistant', content: '', streaming: true });
+          assistantIdx = S.state.chat.messages.length - 1;
+          S.renderChat();
+          scrollChat();
+          await S.streamChatToAssistant(assistantIdx, abortCtrl ? abortCtrl.signal : null);
+          round++;
+          continue;
+        }
         if (round === 0 && hasTaskChecklist()) {
           S.state.chat.messages.push({
             role: 'user',
-            content: '提醒：如果本轮需要创建或更新工作区文件，请使用 write_file 工具块；普通聊天文字不会写入工作区。',
+            content: '提醒：如果本轮需要创建或更新工作区文件，请使用 JSON 工具调用；普通聊天文字不会写入工作区。',
             hidden: true
           });
           S.state.chat.messages.push({ role: 'assistant', content: '', streaming: true });
@@ -90,13 +104,13 @@
       var results = [];
       var writes = 0;
       calls.forEach(function (call) {
-        if (call.name === 'write_file' || call.name === 'replace_in_file' || call.name === 'insert_in_file' || call.name === 'append_file') writes++;
+        if (S.isMutatingTool ? S.isMutatingTool(call.name) : call.name === 'write_file') writes++;
         results.push({ name: call.name, result: S.executeTool(call) });
       });
 
-      var visible = S.stripToolBlocks(msg.content);
+      var visible = S.stripToolOutput ? S.stripToolOutput(msg.content) : S.stripToolBlocks(msg.content);
       if (writes > 0) {
-        visible += (visible ? '\n\n' : '') + '✓ 工具已写入 ' + writes + ' 个文件';
+        visible += (visible ? '\n\n' : '') + '✓ 工具已执行 ' + writes + ' 个文件操作';
       } else if (!visible) {
         visible = '（正在调用工具…）';
       }
@@ -105,7 +119,7 @@
       S.state.chat.messages.push({
         role: 'user',
         content: '【工具执行结果】\n' + S.formatToolResults(results) +
-          '\n\n如需继续创建或更新文件，请继续使用 write_file 工具块。',
+          '\n\n如果任务未完成，请继续输出下一轮 JSON 工具调用；如果已完成，请用普通中文总结。',
         hidden: true
       });
 
@@ -121,7 +135,7 @@
     var last = S.state.chat.messages[assistantIdx];
     if (last && last.streaming) finishAssistantTurn(assistantIdx, S._applyCache);
     if (last && last.content) {
-      var cleaned = S.stripToolBlocks(last.content);
+      var cleaned = S.stripToolOutput ? S.stripToolOutput(last.content) : S.stripToolBlocks(last.content);
       if (cleaned !== last.content) last.content = cleaned || '（已完成工具调用）';
     }
   };
