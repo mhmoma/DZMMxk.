@@ -14,6 +14,9 @@
     '<<<TOOL:read_file>>>',
     '{"path":"文件名"}',
     '<<<END_TOOL>>>',
+    '<<<TOOL:read_file_lines>>>',
+    '{"path":"文件名","start":1,"end":80}',
+    '<<<END_TOOL>>>',
     '<<<TOOL:search_files>>>',
     '{"query":"关键词"}',
     '<<<END_TOOL>>>',
@@ -24,6 +27,12 @@
     '<<<END_TOOL>>>',
     '<<<TOOL:replace_in_file>>>',
     '{"path":"文件名","find":"要替换的原文","replace":"替换后的文本"}',
+    '<<<END_TOOL>>>',
+    '<<<TOOL:insert_in_file>>>',
+    '{"path":"文件名","anchor":"精确锚点文本","position":"after","text":"要插入的文本"}',
+    '<<<END_TOOL>>>',
+    '<<<TOOL:append_file>>>',
+    '{"path":"文件名","text":"追加到文件末尾的文本"}',
     '<<<END_TOOL>>>',
     '兼容：===FILE:文件名=== ... ===END==='
   ].join('\n');
@@ -86,6 +95,19 @@
       var body = S.wsRead(path);
       return body ? '文件: ' + path + '\n---\n' + body : '(文件不存在或为空)';
     }
+    if (name === 'read_file_lines') {
+      var lp = args.path;
+      if (!lp) return '错误: 缺少 path';
+      var lb = S.wsRead(lp);
+      if (!lb) return '(文件不存在或为空)';
+      var rows = lb.split('\n');
+      var start = Math.max(1, parseInt(args.start, 10) || 1);
+      var end = Math.min(rows.length, parseInt(args.end, 10) || Math.min(rows.length, start + 79));
+      if (end < start) end = start;
+      return '文件: ' + lp + ' 行 ' + start + '-' + end + '\n---\n' + rows.slice(start - 1, end).map(function (row, i) {
+        return String(start + i).padStart(4, ' ') + ' | ' + row;
+      }).join('\n');
+    }
     if (name === 'write_file') {
       var fn = args.path;
       if (!fn) return '错误: 缺少 path';
@@ -114,6 +136,38 @@
       var changed = S.wsWrite(rPath, newBody, { source: 'ai', select: active === rPath });
       if (!changed) return '未修改 ' + rPath + '：内容未变化或被守卫拒绝';
       return '已精确替换 ' + rPath + '（1 处）';
+    }
+    if (name === 'insert_in_file') {
+      var iPath = args.path;
+      var anchor = args.anchor != null ? String(args.anchor) : '';
+      var pos = args.position === 'before' ? 'before' : 'after';
+      var text = args.text != null ? String(args.text) : '';
+      if (!iPath) return '错误: 缺少 path';
+      if (!anchor) return '错误: 缺少 anchor';
+      if (!text) return '错误: 缺少 text';
+      var iBody = S.wsRead(iPath);
+      if (!iBody) return '错误: 文件不存在或为空: ' + iPath;
+      var iParts = iBody.split(anchor);
+      var iHits = iParts.length - 1;
+      if (iHits === 0) return '错误: 未找到锚点，请先 read_file_lines 确认精确文本';
+      if (iHits > 1) return '错误: 锚点匹配 ' + iHits + ' 处，请提供更唯一的 anchor';
+      var inserted = pos === 'before' ? iParts[0] + text + anchor + iParts[1] : iParts[0] + anchor + text + iParts[1];
+      var iActive = S.state && S.state.activeFile;
+      var iChanged = S.wsWrite(iPath, inserted, { source: 'ai', select: iActive === iPath });
+      if (!iChanged) return '未插入 ' + iPath + '：内容未变化或被守卫拒绝';
+      return '已在 ' + iPath + ' 的锚点' + (pos === 'before' ? '前' : '后') + '插入内容';
+    }
+    if (name === 'append_file') {
+      var aPath = args.path;
+      var aText = args.text != null ? String(args.text) : '';
+      if (!aPath) return '错误: 缺少 path';
+      if (!aText) return '错误: 缺少 text';
+      var aBody = S.wsRead(aPath);
+      var sep = aBody && !aBody.endsWith('\n') ? '\n' : '';
+      var aActive = S.state && S.state.activeFile;
+      var aChanged = S.wsWrite(aPath, aBody + sep + aText, { source: 'ai', select: aActive === aPath });
+      if (!aChanged) return '未追加 ' + aPath + '：文件名无效、内容未变化或被守卫拒绝';
+      return '已追加 ' + aPath + '（' + aText.length + ' 字）';
     }
     if (name === 'search_files') {
       return S.searchProjectFiles(args.query);

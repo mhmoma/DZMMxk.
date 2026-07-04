@@ -90,7 +90,7 @@
       var results = [];
       var writes = 0;
       calls.forEach(function (call) {
-        if (call.name === 'write_file') writes++;
+        if (call.name === 'write_file' || call.name === 'replace_in_file' || call.name === 'insert_in_file' || call.name === 'append_file') writes++;
         results.push({ name: call.name, result: S.executeTool(call) });
       });
 
