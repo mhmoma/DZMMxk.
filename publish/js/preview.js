@@ -38,6 +38,7 @@
 
   S.renderPreview = function () {
     if (!els.root) return;
+    if (S.flushActiveFile) S.flushActiveFile();
     var project = S.state.project;
     var meta = project.meta;
     var cardType = meta.cardType || 'single';

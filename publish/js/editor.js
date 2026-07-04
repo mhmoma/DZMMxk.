@@ -30,10 +30,8 @@
         if (!ev.file || ev.file === active) {
           S.syncEditorFromFile(ev.file || active, fromAi || !!(ev.meta && ev.meta.streaming));
         }
-        if (fromAi) {
-          S.renderPreview();
-          S.renderWorkflow();
-        }
+        S.renderPreview();
+        S.renderWorkflow();
       });
     }
 
@@ -67,7 +65,10 @@
         var key = tab.getAttribute('data-ws-tab');
         if (filesPane) filesPane.hidden = key !== 'files';
         if (previewPane) previewPane.hidden = key !== 'preview';
-        if (key === 'preview') S.renderPreview();
+        if (key === 'preview') {
+          if (S.flushActiveFile) S.flushActiveFile();
+          S.renderPreview();
+        }
       });
     });
   };
