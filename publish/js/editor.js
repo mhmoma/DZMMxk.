@@ -10,8 +10,10 @@
     var newBtn = document.getElementById('btnNewFile');
     if (newBtn) newBtn.addEventListener('click', S.promptNewFile);
     if (els.editor) {
+      if (S.initEditorHighlight) S.initEditorHighlight(els.editor);
       els.editor.addEventListener('input', function () {
         editorDirty = true;
+        if (S.updateEditorHighlight) S.updateEditorHighlight(S.state.activeFile);
         clearTimeout(S._saveFileTimer);
         S._saveFileTimer = setTimeout(function () {
           if (!S.state.activeFile || !editorDirty) return;
@@ -113,6 +115,7 @@
       els.editor.disabled = true;
       els.editor.placeholder = '工作区暂无文件';
       if (els.title) els.title.textContent = S.wsRoot ? S.wsRoot() : '工作区';
+      if (S.updateEditorHighlight) S.updateEditorHighlight('');
       return;
     }
     els.editor.disabled = false;
@@ -125,6 +128,7 @@
     }
     var root = S.wsRoot ? S.wsRoot() : '作品/';
     if (els.title) els.title.textContent = root + name;
+    if (S.updateEditorHighlight) S.updateEditorHighlight(name);
   };
 
   S.promptNewFile = function () {

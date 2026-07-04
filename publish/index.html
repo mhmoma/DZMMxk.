@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="./forms.css">
   <link rel="stylesheet" href="./tool-log.css">
   <link rel="stylesheet" href="./landscape.css">
+  <link rel="stylesheet" href="./editor-highlight.css">
 </head>
 <body>
   <header class="topbar">
@@ -184,7 +185,10 @@
           <aside class="file-tree scroll-area" id="fileTree"></aside>
           <div class="file-editor-wrap">
             <div class="file-editor-head" id="editorTitle">工作区</div>
-            <textarea id="fileEditor" class="editor-area file-editor-area" spellcheck="false"></textarea>
+            <div class="code-editor-shell">
+              <pre id="fileEditorHighlight" class="file-editor-highlight" aria-hidden="true"></pre>
+              <textarea id="fileEditor" class="editor-area file-editor-area" spellcheck="false"></textarea>
+            </div>
           </div>
         </div>
       </div>
@@ -248,6 +252,7 @@
   <script src="./js/task-checklist.js"></script>
   <script src="./js/chat-ui.js"></script>
   <script src="./js/preview.js"></script>
+  <script src="./js/editor-highlight.js"></script>
   <script src="./js/editor.js"></script>
   <script src="./js/workspace-actions.js"></script>
   <script src="./js/app.js"></script>
