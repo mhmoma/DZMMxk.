@@ -20,6 +20,12 @@
     applyWorkspace(text, cache || {});
   }
 
+  function hasTaskChecklist() {
+    return S.state.chat.messages.some(function (m) {
+      return m.role === 'user' && String(m.content || '').indexOf('# DZMM 角色卡创作任务清单') === 0;
+    });
+  }
+
   S.streamChatToAssistant = async function (assistantIdx, signal) {
     var api = S.state.api;
     var msgs = S.buildApiMessages();
@@ -63,7 +69,22 @@
       if (pending && pending.streaming) finishAssistantTurn(assistantIdx, S._applyCache);
 
       var calls = S.parseToolCalls(msg.content);
-      if (!calls.length) break;
+      if (!calls.length) {
+        if (round === 0 && hasTaskChecklist()) {
+          S.state.chat.messages.push({
+            role: 'user',
+            content: '你刚才没有调用工具。请现在立即执行任务清单的第一项，必须输出 write_file 工具块写入工作区，不要只解释。'
+          });
+          S.state.chat.messages.push({ role: 'assistant', content: '', streaming: true });
+          assistantIdx = S.state.chat.messages.length - 1;
+          S.renderChat();
+          scrollChat();
+          await S.streamChatToAssistant(assistantIdx, abortCtrl ? abortCtrl.signal : null);
+          round++;
+          continue;
+        }
+        break;
+      }
 
       var results = [];
       var writes = 0;
@@ -82,7 +103,8 @@
 
       S.state.chat.messages.push({
         role: 'user',
-        content: '【工具执行结果】\n' + S.formatToolResults(results)
+        content: '【工具执行结果】\n' + S.formatToolResults(results) +
+          '\n\n请继续处理清单中的下一项未完成任务；如果还有文件未写入，直接输出 write_file 工具块。'
       });
 
       S.state.chat.messages.push({ role: 'assistant', content: '', streaming: true });
