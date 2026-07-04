@@ -9,7 +9,6 @@
   S.buildCard = function (project, options) {
     var allowEmpty = options && options.allowEmpty;
     var meta = project.meta;
-    var sec = project.sections;
     var name = meta.name || '未命名作品';
     var entries = [];
     var configs = S.buildBookConfigs(project);
@@ -29,15 +28,19 @@
 
     var tags = (meta.tags || '').split(',').map(function (t) { return t.trim(); }).filter(Boolean);
     var fields = project.fields || {};
+    var scenario = S.projectFieldText(project, '情景.yaml', 'scenario');
+    var opening = S.projectFieldText(project, '开场白.md', 'opening');
+    var dialogue = S.projectFieldText(project, '对话示例.md', 'dialogue');
+    var creatorNotes = S.projectFieldText(project, '创作者注释.md', 'creatorNotes');
 
     var card = {
       name: name,
       description: '',
       personality: fields.personality || '',
-      scenario: sec.scenario || '',
-      first_mes: sec.opening || '',
-      mes_example: sec.dialogue || '',
-      creatorcomment: sec.creatorNotes || '',
+      scenario: scenario || '',
+      first_mes: opening || '',
+      mes_example: dialogue || '',
+      creatorcomment: creatorNotes || '',
       avatar: 'none',
       talkativeness: meta.talkativeness || '0.5',
       fav: false,
@@ -48,10 +51,10 @@
         name: name,
         description: '',
         personality: fields.personality || '',
-        scenario: sec.scenario || '',
-        first_mes: sec.opening || '',
-        mes_example: sec.dialogue || '',
-        creator_notes: sec.creatorNotes || '',
+        scenario: scenario || '',
+        first_mes: opening || '',
+        mes_example: dialogue || '',
+        creator_notes: creatorNotes || '',
         system_prompt: fields.system_prompt || '',
         post_history_instructions: fields.post_history_instructions || '',
         tags: tags,

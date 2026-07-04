@@ -1,74 +1,4 @@
 (function (S) {
-  var downloadUi = null;
-
-  function ensureDownloadUi() {
-    if (downloadUi) return downloadUi;
-    var root = document.createElement('div');
-    root.className = 'download-overlay';
-    root.hidden = true;
-    root.innerHTML =
-      '<div class="download-panel" role="dialog" aria-label="导出完成">' +
-      '<h3>导出完成</h3>' +
-      '<p id="downloadHint">如果浏览器没有自动下载，请手动点击下面的按钮。</p>' +
-      '<div class="download-actions">' +
-      '<button type="button" class="btn primary" id="downloadManual">下载文件</button>' +
-      '<button type="button" class="btn secondary" id="downloadOpen">新标签打开</button>' +
-      '<button type="button" class="btn ghost" id="downloadClose">关闭</button>' +
-      '</div></div>';
-    document.body.appendChild(root);
-    downloadUi = {
-      root: root,
-      hint: root.querySelector('#downloadHint'),
-      manual: root.querySelector('#downloadManual'),
-      open: root.querySelector('#downloadOpen'),
-      close: root.querySelector('#downloadClose'),
-      url: '',
-      filename: ''
-    };
-    downloadUi.manual.addEventListener('click', function () {
-      triggerDownload(downloadUi.url, downloadUi.filename);
-    });
-    downloadUi.open.addEventListener('click', function () {
-      window.open(downloadUi.url, '_blank', 'noopener');
-    });
-    downloadUi.close.addEventListener('click', closeDownloadUi);
-    return downloadUi;
-  }
-
-  function closeDownloadUi() {
-    if (!downloadUi) return;
-    downloadUi.root.hidden = true;
-    if (downloadUi.url) URL.revokeObjectURL(downloadUi.url);
-    downloadUi.url = '';
-    downloadUi.filename = '';
-  }
-
-  function triggerDownload(url, filename) {
-    var a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    a.rel = 'noopener';
-    a.style.display = 'none';
-    document.body.appendChild(a);
-    a.click();
-    setTimeout(function () { a.remove(); }, 250);
-  }
-
-  function showDownloadUi(url, filename, type) {
-    var ui = ensureDownloadUi();
-    if (ui.url) URL.revokeObjectURL(ui.url);
-    ui.url = url;
-    ui.filename = filename;
-    ui.hint.textContent = '已生成 ' + type + '：' + filename + '。如果没有自动下载，请手动下载；PNG 也可以新标签打开后保存。';
-    ui.root.hidden = false;
-  }
-
-  function downloadBlob(blob, filename) {
-    var url = URL.createObjectURL(blob);
-    triggerDownload(url, filename);
-    showDownloadUi(url, filename, blob.type || '文件');
-  }
-
   function safeName(name) {
     return (name || 'card').replace(/[\\/:*?"<>|]/g, '_');
   }
@@ -80,19 +10,27 @@
     });
   }
 
+  function syncBeforeExport() {
+    if (S.flushActiveFile) S.flushActiveFile();
+    if (S.syncLegacyFromFiles) S.syncLegacyFromFiles(S.state.project);
+  }
+
   S.exportJson = function () {
+    syncBeforeExport();
     var card = S.buildCard(S.state.project);
     var name = safeName(card.name);
-    downloadBlob(new Blob([JSON.stringify(card, null, 2)], { type: 'application/json' }), name + '.json');
+    S.downloadBlob(new Blob([JSON.stringify(card, null, 2)], { type: 'application/json' }), name + '.json');
   };
 
   S.exportYaml = function () {
+    syncBeforeExport();
     var name = safeName(S.state.project.meta.name);
     var yaml = S.buildYamlString(S.state.project);
-    downloadBlob(new Blob([yaml], { type: 'text/yaml' }), name + '.yaml');
+    S.downloadBlob(new Blob([yaml], { type: 'text/yaml' }), name + '.yaml');
   };
 
   S.exportPng = async function (skipValidate) {
+    syncBeforeExport();
     var v = S.validateProject(S.state.project);
     if (!skipValidate && !v.ok) {
       S.uiAlert('无法导出：\n' + v.errors.join('\n'));
@@ -106,7 +44,7 @@
       var card = S.buildCard(S.state.project);
       var coverBuf = await S.getCoverBuffer(S.state.project);
       var outBuf = S.embedCardInPng(coverBuf, card);
-      downloadBlob(new Blob([outBuf], { type: 'image/png' }), safeName(card.name) + '.png');
+      S.downloadBlob(new Blob([outBuf], { type: 'image/png' }), safeName(card.name) + '.png');
       return true;
     } catch (err) {
       console.error('PNG export failed:', err.message, err.stack);
@@ -116,13 +54,14 @@
   };
 
   S.exportProjectZip = function () {
+    syncBeforeExport();
     var project = S.state.project;
     var name = safeName(project.meta.name);
     var card = S.buildCard(project);
     var files = collectSourceFiles();
     files.push({ path: name + '.yaml', content: S.buildYamlString(project) });
     files.push({ path: 'dist/' + name + '.json', content: JSON.stringify(card, null, 2) });
-    downloadBlob(new Blob([S.createZip(files)], { type: 'application/zip' }), name + '_project.zip');
+    S.downloadBlob(new Blob([S.createZip(files)], { type: 'application/zip' }), name + '_project.zip');
   };
 
   S.importJsonFile = function (file, onDone) {

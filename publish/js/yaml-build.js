@@ -26,11 +26,21 @@
     return 'before_char';
   }
 
+  S.projectFieldText = function (project, fname, field) {
+    var fromFile = S.getFile ? S.getFile(project, fname) : '';
+    if (fromFile && String(fromFile).trim()) return fromFile;
+    return (project.sections && project.sections[field]) || '';
+  };
+
   S.buildBookConfigs = function (project) {
     var name = project.meta.name || '未命名作品';
     var base = S.workDir(name);
     var list = [];
     var sec = project.sections;
+    var generatorText = S.projectFieldText(project, '生成器设定.yaml', 'generator');
+    var backgroundText = S.projectFieldText(project, '背景设定.yaml', 'background');
+    var rulesText = S.projectFieldText(project, '规则.yaml', 'rules');
+    var dialogueText = S.projectFieldText(project, '对话示例.md', 'dialogue');
     var cardType = project.meta.cardType || 'single';
     var used = {};
     var beforeOrder = 1;
@@ -45,25 +55,25 @@
       list.push(cfg);
     }
 
-    if (cardType === 'generator' && sec.generator && sec.generator.trim()) {
+    if (cardType === 'generator' && generatorText && generatorText.trim()) {
       pushConfig({
         file: '生成器设定.yaml',
-        comment: '生成器设定', contentPath: base + '生成器设定.yaml', text: sec.generator,
+        comment: '生成器设定', contentPath: base + '生成器设定.yaml', text: generatorText,
         position: 'before_char', insertion_order: beforeOrder++, depth: 4, role: 0
       });
     }
 
-    if (sec.background.trim()) {
+    if (backgroundText.trim()) {
       pushConfig({
         file: '背景设定.yaml',
-        comment: '背景设定', contentPath: base + '背景设定.yaml', text: sec.background,
+        comment: '背景设定', contentPath: base + '背景设定.yaml', text: backgroundText,
         position: 'before_char', insertion_order: beforeOrder++, depth: 4, role: 0
       });
     }
-    if (sec.rules.trim()) {
+    if (rulesText.trim()) {
       pushConfig({
         file: '规则.yaml',
-        comment: '规则', contentPath: base + '规则.yaml', text: sec.rules,
+        comment: '规则', contentPath: base + '规则.yaml', text: rulesText,
         position: 'before_char', insertion_order: beforeOrder++, depth: 4, role: 0
       });
     }
@@ -78,10 +88,10 @@
         position: 'after_char', insertion_order: afterOrder++, depth: 4, role: 0
       });
     });
-    if (sec.dialogue.trim()) {
+    if (dialogueText.trim()) {
       pushConfig({
         file: '对话示例.md',
-        comment: '对话补充', contentPath: base + '对话示例.md', text: sec.dialogue,
+        comment: '对话补充', contentPath: base + '对话示例.md', text: dialogueText,
         position: 'after_char', insertion_order: afterOrder++, depth: 4, role: 0
       });
     }
@@ -132,7 +142,10 @@
     var name = project.meta.name || '未命名作品';
     var meta = project.meta;
     var base = S.workDir(name);
-    var sec = project.sections;
+    var openingText = S.projectFieldText(project, '开场白.md', 'opening');
+    var scenarioText = S.projectFieldText(project, '情景.yaml', 'scenario');
+    var dialogueText = S.projectFieldText(project, '对话示例.md', 'dialogue');
+    var creatorNotesText = S.projectFieldText(project, '创作者注释.md', 'creatorNotes');
     var cardType = meta.cardType || (project.characters.length > 1 ? 'multi' : 'single');
     var tags = (meta.tags || '').split(',').map(function (t) { return t.trim(); }).filter(Boolean);
     var lines = [];
@@ -145,10 +158,10 @@
     lines.push('fields:');
     lines.push('  description: ""');
     lines.push('  personality: ""');
-    lines.push('  scenario: ' + (sec.scenario.trim() ? base + '情景.yaml' : '""'));
-    lines.push('  first_mes: ' + (sec.opening.trim() ? base + '开场白.md' : '""'));
-    lines.push('  mes_example: ' + (sec.dialogue.trim() ? base + '对话示例.md' : '""'));
-    lines.push('  creator_notes: ' + (sec.creatorNotes.trim() ? base + '创作者注释.md' : '""'));
+    lines.push('  scenario: ' + (scenarioText.trim() ? base + '情景.yaml' : '""'));
+    lines.push('  first_mes: ' + (openingText.trim() ? base + '开场白.md' : '""'));
+    lines.push('  mes_example: ' + (dialogueText.trim() ? base + '对话示例.md' : '""'));
+    lines.push('  creator_notes: ' + (creatorNotesText.trim() ? base + '创作者注释.md' : '""'));
     lines.push('  system_prompt: ""');
     lines.push('  post_history_instructions: ""');
     lines.push('');
