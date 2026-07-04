@@ -125,7 +125,7 @@
 
   S.inferFencedWriteCalls = function (text) {
     var src = String(text || '');
-    if (!/写入|更新|覆盖|修改|精简|重写|创建|保存到工作区/.test(src)) return [];
+    if (!/写入|更新|覆盖|修改|精简|重写|创建|生成|保存到工作区/.test(src)) return [];
     var blocks = contentBlocks(src);
     if (blocks.length !== 1) return [];
     var file = mentionedFile(src);
@@ -150,6 +150,13 @@
 
   S.collectToolCalls = function (text) {
     var structured = S.parseStructuredToolCalls(text);
+    if (structured.length) {
+      var inferred = S.inferFencedWriteCalls ? S.inferFencedWriteCalls(text) : [];
+      if (inferred.length && structured.some(function (c) {
+        var a = S.parseToolArgs ? S.parseToolArgs(c.name, c.raw) : {};
+        return c.name === 'write_file' && (!a.path || !a.content);
+      })) return inferred;
+    }
     if (structured.length) return structured;
     var calls = S.parseToolCalls ? S.parseToolCalls(text) : [];
     if (calls.length) return calls;

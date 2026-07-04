@@ -53,7 +53,7 @@
   }
   function shouldHideContinue(text) {
     var t = String(text || '').trim();
-    if (!/^(继续|下一步|继续下一项)$/.test(t)) return false;
+    if (!/^(继续|下一步|继续下一项|可以|好|好的|行|嗯|同意|继续吧)$/.test(t)) return false;
     if (S.state.taskChecklist && S.state.taskChecklist.length) return true;
     for (var i = S.state.chat.messages.length - 1; i >= 0; i--) {
       var m = S.state.chat.messages[i];
