@@ -21,9 +21,13 @@
   }
 
   function hasTaskChecklist() {
-    return S.state.chat.messages.some(function (m) {
-      return m.role === 'user' && String(m.content || '').indexOf('# DZMM 角色卡创作任务清单') === 0;
-    });
+    for (var i = S.state.chat.messages.length - 1; i >= 0; i--) {
+      var m = S.state.chat.messages[i];
+      if (m.role !== 'user') continue;
+      var c = String(m.content || '');
+      return c.indexOf('# DZMM 角色卡创作任务清单') === 0 || c.indexOf('继续下一项：') === 0;
+    }
+    return false;
   }
 
   function limitTaskCalls(calls) {
@@ -116,18 +120,21 @@
       var results = [];
       var writes = 0;
       var failures = 0;
+      var partials = 0;
       calls.forEach(function (call) {
         var result = S.executeTool(call);
         var mut = S.isMutatingTool ? S.isMutatingTool(call.name) : call.name === 'write_file';
         var ok = !mut || (S.isToolResultSuccess ? S.isToolResultSuccess(result) : /^已/.test(String(result)));
         if (mut && ok) writes++;
         if (mut && !ok) failures++;
+        if (mut && ok && call.partial) partials++;
         results.push({ name: call.name, result: result });
       });
 
       var visible = S.stripToolOutput ? S.stripToolOutput(msg.content) : S.stripToolBlocks(msg.content);
       if (writes > 0) {
         visible += (visible ? '\n\n' : '') + '✓ 工具已执行 ' + writes + ' 个文件操作';
+        if (partials) visible += '\n\n⚠ 工具块被截断，已保存当前已生成内容。';
         if (limited.skipped) visible += '\n\n已进入单步模式，跳过后续 ' + limited.skipped + ' 个工具调用。';
       } else if (failures > 0) {
         visible += (visible ? '\n\n' : '') + '⚠ 工具执行失败，已把错误回传给 AI 重试';

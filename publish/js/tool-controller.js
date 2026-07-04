@@ -108,7 +108,9 @@
   S.collectToolCalls = function (text) {
     var structured = S.parseStructuredToolCalls(text);
     if (structured.length) return structured;
-    return S.parseToolCalls ? S.parseToolCalls(text) : [];
+    var calls = S.parseToolCalls ? S.parseToolCalls(text) : [];
+    if (calls.length) return calls;
+    return S.parsePartialToolCalls ? S.parsePartialToolCalls(text) : [];
   };
 
   S.isMutatingTool = function (name) {

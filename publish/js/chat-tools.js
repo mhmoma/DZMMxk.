@@ -24,6 +24,16 @@
     return calls;
   };
 
+  S.parsePartialToolCalls = function (text) {
+    text = decodeToolText(text);
+    var i = Math.max(text.lastIndexOf('<<<TOOL:write_file>>>'), text.lastIndexOf('<<<TOOL：write_file>>>'));
+    if (i < 0 || text.indexOf('<<<END_TOOL>>>', i) >= 0) return [];
+    var tail = text.slice(i).replace(/<\/?code>/gi, '');
+    var m = tail.match(/^<<<TOOL[:：]\s*write_file>>>\s*path\s*[:：]\s*(.+?)\r?\n---\r?\n([\s\S]*)$/);
+    if (!m || !String(m[2] || '').trim()) return [];
+    return [{ name: 'write_file', raw: 'path: ' + m[1].trim() + '\n---\n' + m[2], partial: true }];
+  };
+
   S.parseToolArgs = function (name, raw) {
     if (name === 'write_file') {
       var wm = raw.match(/^path\s*[:：]\s*(.+?)\r?\n---\r?\n([\s\S]*)$/);
@@ -167,7 +177,8 @@
 
   S.stripToolBlocks = function (text) {
     return decodeToolText(text).replace(/<\/?code>/gi, '')
-      .replace(/<<<TOOL[:：]\s*[a-z_]+>>>\s*[\s\S]*?<<<END_TOOL>>>/g, '').trim();
+      .replace(/<<<TOOL[:：]\s*[a-z_]+>>>\s*[\s\S]*?<<<END_TOOL>>>/g, '')
+      .replace(/<<<TOOL[:：]\s*write_file>>>[\s\S]*$/g, '').trim();
   };
 
   S.formatToolResults = function (results) {
