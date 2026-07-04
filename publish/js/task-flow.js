@@ -39,9 +39,13 @@
       var base = file.replace(/\.(ya?ml|md)$/i, '').replace(/^角色设定_/, '');
       return t.indexOf(file) >= 0 || (base && t.indexOf(base) >= 0);
     });
+    if (!hit && /没(有)?(改|更新|写入)|不对|错了|重新|重写|哪来的|根据模板改|按模板改/.test(t)) {
+      var active = S.state.activeFile || '';
+      if (active && inTaskList(active)) hit = active;
+    }
     if (!hit) return '';
     S.beginTaskTurn(hit, { force: true });
-    return '继续下一项：用户点名要求处理输出文件 `' + hit + '`。本轮只能创建或修改这个文件，必须使用 write_file 或精确修改工具写入工作区。';
+    return '继续下一项：用户要求修正输出文件 `' + hit + '`。本轮只能创建或修改这个文件，必须先依据工作区现有内容和用户最新纠错重写；不要推进任务清单下一项；不要保留与当前角色设定冲突的旧姓名、旧性别、旧关系，玩家统一用 {{user}}。';
   };
 
   S.taskToolGuard = function (call) {

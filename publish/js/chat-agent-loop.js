@@ -149,7 +149,9 @@
           nextHint += ' 当前任务锁定文件：`' + S.currentTaskFile() + '`；本轮只能写入这个文件，不要写其他文件。';
         }
       } else if (taskMode && writes > 0) {
-        nextHint = '单步模式：本轮已完成一个文件操作。等待用户回复“继续”后再进行下一项。';
+        nextHint = S.state.taskExpectedForced
+          ? '用户指定文件已修改。不要推进任务清单下一项；请简短说明已完成指定修改。'
+          : '单步模式：本轮已完成一个文件操作。等待用户回复“继续”后再进行下一项。';
       }
       S.state.chat.messages.push({
         role: 'user',
@@ -157,7 +159,9 @@
         hidden: true
       });
       if (taskMode && writes > 0) {
-        msg.content += '\n\n已完成当前文件。请检查，回复“继续”后我再处理下一项。';
+        msg.content += S.state.taskExpectedForced
+          ? '\n\n已完成指定文件修改。'
+          : '\n\n已完成当前文件。请检查，回复“继续”后我再处理下一项。';
         S.renderChat();
         break;
       }

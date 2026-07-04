@@ -115,7 +115,7 @@
       if (!ok) {
         var expected = S.sanitizeWriteBody ? S.sanitizeWriteBody(content, fn) : String(content);
         if (expected !== null && S.wsRead(fn) === expected) {
-          return '已写入 ' + fn + '（内容已存在）';
+          return S.state && S.state.taskExpectedForced ? '错误: ' + fn + ' 内容没有变化；用户要求的是修改，请根据最新纠错重写后再写入。' : '已写入 ' + fn + '（内容已存在）';
         }
       }
       if (!ok) return '未写入 ' + fn + '：文件名无效、内容未变化或格式校验未通过';
