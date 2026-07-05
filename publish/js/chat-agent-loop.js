@@ -146,8 +146,11 @@
         visible = '（正在调用工具…）';
       }
       msg.content = visible;
+      if (draws > 0) {
+        msg.content = (visible && visible !== '（正在调用工具…）' ? visible + '\n\n' : '') + results.filter(function (r) { return r.name === 'Im2.0'; }).map(function (r) { return String(r.result || ''); }).join('\n\n');
+        S.renderChat(); break;
+      }
       var nextHint = '如果任务未完成，请继续输出下一轮 JSON 工具调用；如果已完成，请用普通中文总结。';
-      if (draws > 0) nextHint = 'Im2.0 已返回图片。请用普通中文回复并原样展示工具结果里的 Markdown 图片；不要再次调用 Im2.0。';
       if (failures > 0) {
         nextHint = '刚才的文件操作失败了。请根据错误原因重试；创建完整文件优先使用 write_file 工具块，并提供完整正文。';
         if (taskMode && S.currentTaskFile && S.currentTaskFile()) {
