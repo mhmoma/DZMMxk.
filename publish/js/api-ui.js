@@ -53,7 +53,8 @@
     if (!input) return;
     var html = '<option value="">自动选择默认模型</option>';
     list.forEach(function (id) {
-      var label = id + (S.isRecommendedDzmmModel && S.isRecommendedDzmmModel(id) ? '  推荐' : '');
+      var ctx = S.getDzmmModelContextLabel ? S.getDzmmModelContextLabel(id) : '';
+      var label = id + (ctx ? ' · ' + ctx : '') + (S.isRecommendedDzmmModel && S.isRecommendedDzmmModel(id) ? '  推荐' : '');
       html += '<option value="' + esc(id) + '">' + esc(label) + '</option>';
     });
     if (selected && list.indexOf(selected) < 0) {

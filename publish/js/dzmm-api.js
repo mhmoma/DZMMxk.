@@ -35,6 +35,10 @@
     return id === 'nalang-xl-0826' || id === 'nalang-max-0826';
   };
 
+  S.getDzmmModelContextLabel = function (id) {
+    return String(id || '').toLowerCase().indexOf('16k') >= 0 ? '16K' : '32K';
+  };
+
   S.toDzmmMessages = function (messages) {
     var out = [];
     var pendingSystem = '';
