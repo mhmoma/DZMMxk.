@@ -94,11 +94,8 @@
           break;
         }
         if (round < 2 && S.needsToolJsonRepair && S.needsToolJsonRepair(msg.content)) {
-          S.state.chat.messages.push({
-            role: 'user',
-            content: '【工具协议错误】JSON 未闭合或格式错误。读取/搜索可用 JSON；如果要创建完整文件，请改用 write_file 工具块：<<<TOOL:write_file>>>\\npath: 文件名\\n---\\n完整内容\\n<<<END_TOOL>>>。不要把长正文塞进 JSON content。',
-            hidden: true
-          });
+          if (S.hideBadToolReply && S.hideBadToolReply(msg.content)) msg.hidden = true;
+          S.state.chat.messages.push({ role: 'user', content: S.toolRepairPrompt ? S.toolRepairPrompt(msg.content) : '【工具协议错误】JSON 未闭合或格式错误。读取/搜索可用 JSON；如果要创建完整文件，请改用 write_file 工具块：<<<TOOL:write_file>>>\\npath: 文件名\\n---\\n完整内容\\n<<<END_TOOL>>>。不要把长正文塞进 JSON content。', hidden: true });
           S.state.chat.messages.push({ role: 'assistant', content: '', streaming: true });
           assistantIdx = S.state.chat.messages.length - 1;
           S.renderChat();

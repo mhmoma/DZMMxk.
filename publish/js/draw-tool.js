@@ -41,6 +41,11 @@
     return 'Im2.0 生成失败：' + ((err && err.message) || '未知错误');
   }
 
+  function looksLikeFakeDraw(text) {
+    var s = String(text || '');
+    return s.indexOf(TOOL_NAME) >= 0 && /已生成|生成图|正在调用|images\/im20-|image_url|tool_result/.test(s);
+  }
+
   async function runDraw(call) {
     var api = drawApi();
     if (!api) return '错误: Im2.0 只能在 DZMM 平台内使用';
@@ -79,5 +84,23 @@
   S.executeTool = function (call) {
     if (call && call.name === TOOL_NAME) return runDraw(call);
     return oldExecute(call);
+  };
+
+  var oldNeedsRepair = S.needsToolJsonRepair;
+  S.needsToolJsonRepair = function (text) {
+    return looksLikeFakeDraw(text) || (oldNeedsRepair ? oldNeedsRepair(text) : false);
+  };
+  S.hideBadToolReply = function (text) {
+    return looksLikeFakeDraw(text);
+  };
+  S.toolRepairPrompt = function (text) {
+    if (!looksLikeFakeDraw(text)) return '【工具协议错误】JSON 未闭合或格式错误。读取/搜索可用 JSON；如果要创建完整文件，请改用 write_file 工具块：<<<TOOL:write_file>>>\\npath: 文件名\\n---\\n完整内容\\n<<<END_TOOL>>>。不要把长正文塞进 JSON content。';
+    return [
+      '【Im2.0 工具协议错误】',
+      '你刚才声称或展示了 Im2.0 结果，但没有发生可执行的 Im2.0 工具调用。上一条回复已作废。',
+      '必须根据用户最新绘图要求重新构建 English image prompt，并且只输出一个合法 JSON 工具调用。',
+      '不要解释，不要说已生成，不要输出 tool_result，不要写 Markdown 图片。',
+      '{"mode":"tool_call","tool":"Im2.0","args":{"prompt":"English image prompt based on the latest user request","dimension":"1:1","negativePrompt":"low quality, blurry, bad anatomy, watermark, text"}}'
+    ].join('\n');
   };
 })(window.DzmmStudio);
