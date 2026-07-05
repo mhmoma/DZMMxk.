@@ -44,7 +44,7 @@
     drawing = true;
     if (S.logToolEvent) S.logToolEvent({ tool: TOOL_NAME, status: 'info', message: '开始生成图片，预计约 30 秒' });
     try {
-      var payload = { prompt: prompt, dimension: cleanDimension(args.dimension) };
+      var payload = { prompt: prompt, dimension: cleanDimension(args.dimension), model: 'iroha' };
       if (negative) payload.negativePrompt = negative;
       var result = await api.generate(payload);
       var images = (result && result.images) || [];
