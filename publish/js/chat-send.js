@@ -40,7 +40,7 @@
   function formatChatError(err) {
     var msg = err && err.message ? err.message : '生成失败';
     var rejected = msg.indexOf('拒绝生成') >= 0 || msg.indexOf('调整后重试') >= 0;
-    if (err && (err.code === 'SENSITIVE_CONTENT_DETECTED' || err.code === 'INVALID_REQUEST' || rejected)) {
+    if (err && (err.code === 'INVALID_REQUEST' || rejected)) {
       return '模型接口返回：' + msg;
     }
     if (err && (err.code === 'RATE_LIMITED' || err.code === 'TIMEOUT' || err.code === 'NETWORK_ERROR')) {

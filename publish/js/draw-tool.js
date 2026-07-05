@@ -27,7 +27,6 @@
     if (code === 'QUOTA_EXHAUSTED') return 'Im2.0 额度不足，请检查账号积分或额度。';
     if (code === 'VIP_REQUIRED') return 'Im2.0 需要会员权限。';
     if (code === 'RATE_LIMITED') return 'Im2.0 当前请求过快，请稍后重试。';
-    if (code === 'SENSITIVE_CONTENT_DETECTED') return 'Im2.0 检测到敏感内容，请换一种描述。';
     if (code === 'UNAUTHORIZED' || code === 'TOKEN_EXPIRED' || code === 'FORBIDDEN') return '登录状态异常，请重新进入游戏后再使用 Im2.0。';
     if (code === 'NETWORK_ERROR' || code === 'TIMEOUT' || code === 'DRAW_TIMEOUT') return 'Im2.0 网络超时或服务繁忙，请稍后重试。';
     return 'Im2.0 生成失败：' + ((err && err.message) || '未知错误');
