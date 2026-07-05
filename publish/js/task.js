@@ -20,7 +20,7 @@
     }
   
     function continueLike(text) {
-      return /^(继续|下一步|继续下一项|可以|好|好的|行|嗯|同意|继续吧)$/.test(String(text || '').trim());
+      return /^(继续|继续写|续写|接着写|下一个|下一张|下一步|继续下一项|可以|好|好的|行|嗯|同意|继续吧)$/.test(String(text || '').trim());
     }
   
     function workspaceReply(text) {
@@ -556,12 +556,8 @@
     };
   
     S.autoWriteNextTaskFile = function () {
-      var file = S.currentTaskFile ? S.currentTaskFile() : (S.getNextPendingTaskFile ? S.getNextPendingTaskFile() : '');
-      if (S.state.taskExpectedForced && S.isTaskFileDone && S.isTaskFileDone(file)) return { ok: false, file: file };
-      var body = file && S.draftTaskFile ? S.draftTaskFile(file) : '';
-      if (!file || !body) return { ok: false, file: file };
-      var ok = S.wsWrite(file, body, { source: 'auto', select: !S.state.activeFile || S.state.activeFile === file });
-      return { ok: ok, file: file };
+      // 已禁用：不再自动写入硬编码模板，改由 buildTaskToolRetryPrompt 驱动 AI 重试
+      return { ok: false, file: S.currentTaskFile ? S.currentTaskFile() : '' };
     };
 
   // ========== task-state.js ==========

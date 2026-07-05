@@ -97,8 +97,8 @@
       S.setProject(p, 'files');
     };
   
-    S.parseAndApplyFiles = function (text, cache) {
-      if (S.wsApplyText) return S.wsApplyText(text, cache);
+    S.parseAndApplyFiles = function (text, cache, opts) {
+      if (S.wsApplyText) return S.wsApplyText(text, cache, opts);
       return 0;
     };
 
@@ -318,8 +318,10 @@
       notify(null, Object.assign({}, opts, { cleared: true }));
       if (S.renderTaskChecklist) S.renderTaskChecklist();
     };
-    S.wsApplyText = function (text, cache) {
+    S.wsApplyText = function (text, cache, opts) {
       cache = cache || {};
+      opts = opts || {};
+      var allowPartial = !!opts.allowPartial;
       var count = 0;
       var src = String(text || '');
       S.parseToolCalls(src).forEach(function (call) {
@@ -351,7 +353,7 @@
         if (S.wsWrite(fname, body, { source: 'ai', streaming: endMark < 0 })) count++;
       });
       var pIdx = Math.max(src.lastIndexOf('<<<TOOL:write_file>>>'), src.lastIndexOf('<<<TOOL：write_file>>>'));
-      if (pIdx >= 0) {
+      if (allowPartial && pIdx >= 0) {
         var tail = src.slice(pIdx);
         if (tail.indexOf('<<<END_TOOL>>>') < 0) {
           var partial = tail.match(/^<<<TOOL[:：]\s*write_file>>>\s*path\s*[:：]\s*(.+?)\r?\n---\r?\n([\s\S]*)$/);
@@ -366,7 +368,7 @@
         }
       }
       var fIdx = src.lastIndexOf('===FILE:');
-      if (fIdx >= 0) {
+      if (allowPartial && fIdx >= 0) {
         var fTail = src.slice(fIdx);
         if (fTail.indexOf('===END===') < 0 && fTail.indexOf('\n===FILE:', 10) < 0) {
           var pf = fTail.match(/^===FILE:([^\n=]+)===\s*\r?\n([\s\S]*)$/);

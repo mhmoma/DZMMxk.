@@ -1,22 +1,19 @@
 (function (S) {
   // ========== chat-agent-loop.js ==========
   var abortCtrl = null;
-    S.AGENT_MAX_ROUNDS = 8;
-  
-    function applyWorkspace(text, cache) {
-      if (S.wsApplyText) S.wsApplyText(text, cache);
-      S.renderChat();
-    }
+    S.AGENT_MAX_ROUNDS = 12;
+    S._taskRetryUsed = false;
+
     function finishAssistantTurn(idx, cache) {
       var msg = S.state.chat.messages[idx];
       if (!msg || !msg.streaming) return;
       msg.streaming = false;
-      applyWorkspace(msg.content, cache || {});
+      S.renderChat();
     }
     function onStreamChunk(assistantIdx, cache) {
       if (S.state.chat.aborted) return;
-      var text = S.state.chat.messages[assistantIdx].content;
-      applyWorkspace(text, cache || {});
+      // 流式阶段不落盘，避免绕过质量校验写入残缺文件；正式写入由 agent 工具循环完成
+      S.renderChat();
     }
   
     function limitTaskCalls(calls) {
@@ -33,7 +30,7 @@
           var args = S.parseToolArgs ? S.parseToolArgs(call.name, call.raw) : {};
           var path = S.normWsPath ? S.normWsPath(args.path || '') : String(args.path || '').trim();
           if (path && path !== expected) {
-            out.push(call);
+            skipped++;
             stopped = true;
             return;
           }
@@ -76,12 +73,22 @@
         var calls = S.collectToolCalls ? S.collectToolCalls(msg.content) : S.parseToolCalls(msg.content);
         if (!calls.length) {
           if (taskMode) {
-            var clean = (S.stripToolOutput ? S.stripToolOutput(msg.content) : S.stripToolBlocks(msg.content)).replace(/^✓ 工具已执行.*$/gm, '').trim();
-            var auto = S.autoWriteNextTaskFile ? S.autoWriteNextTaskFile() : { ok: false };
-            if (S.logToolEvent) S.logToolEvent({ tool: 'auto_write', status: auto.ok ? 'ok' : 'error', file: auto.file || '', message: auto.ok ? 'AI 未调用工具，系统自动写入任务文件' : '自动兜底写入失败' });
-            msg.content = auto.ok
-              ? (S.state.taskExpectedForced ? '已完成指定文件修改。' : '已完成当前文件。请检查，回复“继续”后我再处理下一项。')
-              : (clean ? clean.slice(0, 160) + '\n\n本轮没有成功写入工作区。' : '本轮没有成功写入工作区，请重新发送“继续”或点名文件修改。');
+            var cleanNoTool = (S.stripToolOutput ? S.stripToolOutput(msg.content) : S.stripToolBlocks(msg.content)).replace(/^✓ 工具已执行.*$/gm, '').trim();
+            if (!S._taskRetryUsed && S.buildTaskToolRetryPrompt) {
+              S._taskRetryUsed = true;
+              if (S.logToolEvent) S.logToolEvent({ tool: 'retry_prompt', status: 'info', message: 'AI 未调用工具，注入强制重试提示' });
+              S.state.chat.messages.push({ role: 'user', content: S.buildTaskToolRetryPrompt(), hidden: true });
+              S.state.chat.messages.push({ role: 'assistant', content: '', streaming: true });
+              assistantIdx = S.state.chat.messages.length - 1;
+              S.renderChat();
+              scrollChat();
+              await S.streamChatToAssistant(assistantIdx, abortCtrl ? abortCtrl.signal : null);
+              round++;
+              continue;
+            }
+            msg.content = cleanNoTool
+              ? cleanNoTool.slice(0, 200) + '\n\n本轮没有成功写入工作区。请回复「继续」重试，或点名要修改的文件。'
+              : '本轮没有成功写入工作区。请回复「继续」重试，或点名要修改的文件。';
             S.renderChat();
             break;
           }
@@ -128,9 +135,12 @@
         if (writes > 0) {
           visible += (visible ? '\n\n' : '') + '✓ 工具已执行 ' + writes + ' 个文件操作';
           if (partials) visible += '\n\n⚠ 工具块被截断，已保存当前已生成内容。';
-          if (limited.skipped) visible += '\n\n已进入单步模式，跳过后续 ' + limited.skipped + ' 个工具调用。';
+          if (limited.skipped) visible += '\n\n已进入单步模式，跳过后续 ' + limited.skipped + ' 个工具调用（含错误目标文件）。';
         } else if (failures > 0) {
-          msg.hidden = true;
+          var failLines = results.filter(function (r) {
+            return S.isMutatingTool && S.isMutatingTool(r.name);
+          }).map(function (r) { return String(r.result || ''); }).filter(Boolean);
+          visible = (visible || '工具调用未完成') + '\n\n⚠ 文件操作失败：\n' + failLines.join('\n');
         } else if (!visible) {
           visible = '（正在调用工具…）';
         }
@@ -207,7 +217,7 @@
       if (last && last.role === 'assistant' && last.streaming) {
         last.streaming = false;
         if (last.content.indexOf('===FILE:') >= 0 || /<<<TOOL[:：]/.test(last.content)) {
-          if (S.wsApplyText) S.wsApplyText(last.content, S._applyCache || {});
+          if (S.wsApplyText) S.wsApplyText(last.content, S._applyCache || {}, { allowPartial: true });
         }
         if (last.content.indexOf('[已停止]') < 0) last.content += '\n\n[已停止]';
       }
@@ -275,6 +285,7 @@
       S.state.chat.isGenerating = true;
       S.state.chat.aborted = false;
       S._applyCache = {};
+      S._taskRetryUsed = false;
       var abortCtrl = new AbortController();
       if (S.setChatAbortCtrl) S.setChatAbortCtrl(abortCtrl);
       S.renderChat();
