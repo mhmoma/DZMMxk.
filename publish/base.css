@@ -11,6 +11,7 @@
   --ok: #34d399;
   --danger: #f87171;
   --radius: 12px;
+  --bottom-obstruction: 14px;
 }
 
 * { box-sizing: border-box; }
@@ -31,7 +32,7 @@ body {
   display: flex;
   flex-direction: column;
   padding: env(safe-area-inset-top) env(safe-area-inset-right)
-           env(safe-area-inset-bottom) env(safe-area-inset-left);
+           calc(env(safe-area-inset-bottom) + var(--bottom-obstruction)) env(safe-area-inset-left);
 }
 
 button, input, select, textarea { font: inherit; color: inherit; }
@@ -56,3 +57,9 @@ button { cursor: pointer; border: none; background: none; }
 .workflow-hint.ok { color: var(--ok); }
 .workflow-hint.warn { color: #fbbf24; }
 .workflow-hint.error { color: var(--danger); }
+
+@media (max-width: 760px) {
+  :root {
+    --bottom-obstruction: 56px;
+  }
+}

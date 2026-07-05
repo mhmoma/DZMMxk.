@@ -168,8 +168,9 @@
       var offsetY = e.clientY - boxRect.top;
 
       function move(ev) {
+        var bottomGap = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--bottom-obstruction')) || 8;
         var maxLeft = panel.clientWidth - box.offsetWidth - 8;
-        var maxTop = panel.clientHeight - box.offsetHeight - 8;
+        var maxTop = panel.clientHeight - box.offsetHeight - bottomGap;
         var left = clamp(ev.clientX - panelRect.left - offsetX, 8, Math.max(8, maxLeft));
         var top = clamp(ev.clientY - panelRect.top - offsetY, 8, Math.max(8, maxTop));
         box.style.left = left + 'px';

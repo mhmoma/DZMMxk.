@@ -267,7 +267,7 @@
   right: 12px;
   z-index: 20;
   width: min(240px, calc(100% - 24px));
-  max-height: min(320px, calc(100% - 128px));
+  max-height: min(320px, calc(100% - 128px - var(--bottom-obstruction)));
   overflow-y: auto;
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -418,12 +418,12 @@
   display: flex;
   align-items: flex-start;
   justify-content: flex-end;
-  padding: 56px 16px 16px;
+  padding: 56px 16px calc(16px + var(--bottom-obstruction));
 }
 
 .settings-panel {
   width: min(400px, 100%);
-  max-height: calc(100vh - 72px);
+  max-height: calc(100dvh - 72px - var(--bottom-obstruction));
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);

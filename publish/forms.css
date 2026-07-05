@@ -347,7 +347,7 @@
 
 .todo-output-summary {
   position: sticky;
-  bottom: 0;
+  bottom: var(--bottom-obstruction);
   margin-top: 10px;
   padding: 8px 10px;
   border: 1px solid var(--border);
