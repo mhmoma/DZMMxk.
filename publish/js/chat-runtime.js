@@ -170,9 +170,12 @@
             ? '已完成指定文件修改。'
             : '已完成当前文件。请检查，回复“继续”后我再处理下一项。';
           if (partials) msg.content += '\n\n文件较长，已先保存当前生成内容。';
+          if (S.syncTaskChecklist) S.syncTaskChecklist();
+          if (S.renderTaskChecklist) S.renderTaskChecklist();
           S.renderChat();
           break;
         }
+        if (writes > 0 && S.syncTaskChecklist) S.syncTaskChecklist();
         S.state.chat.messages.push({ role: 'assistant', content: '', streaming: true });
         assistantIdx = S.state.chat.messages.length - 1;
         S.renderChat();

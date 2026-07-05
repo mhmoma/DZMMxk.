@@ -252,8 +252,9 @@
         if (text.length < 180) bad.push('开场白少于 180 字');
         need(/["“”「」]|问|看|走|坐|站|门|窗|房|夜|声|光|气息|{{user}}/, '缺少场景或互动钩子');
       } else if (/^(对话示例|对话补充_)/.test(file)) {
-        if (text.length < 250) bad.push('对话内容过短');
-        need(/情景|situation|dialogue|<START>|{{char}}|{{user}}/, '缺少对话场景结构');
+        if (text.length < 120) bad.push('对话内容过短');
+        var hasDialogueShape = /情景|场景|situation|dialogue|对话|语料|entries|dialogue_entry|tone_emotion|<START>|{{char}}|{{user}}/i.test(text);
+        if (!hasDialogueShape) bad.push('缺少对话场景结构');
       } else if (/^角色采访_/.test(file)) {
         if (text.length < 500) bad.push('角色采访过短');
         need(/question|问题|answer|回答/, '缺少问答结构');
@@ -272,14 +273,42 @@
       }
       return { ok: bad.length === 0, issues: bad };
     };
-  
-    S.isTaskFileDone = function (file) {
-      var body = S.wsRead ? S.wsRead(file) : '';
-      if ((!body || !body.trim()) && file === '玩家角色_{{user}}.yaml' && S.listProjectFiles) {
-        var alt = S.listProjectFiles().find(function (f) { return /^玩家角色_.*\.ya?ml$/i.test(f); });
-        if (alt && S.wsRead) body = S.wsRead(alt);
+
+    S.resolveChecklistFileBody = function (expectedFile) {
+      var file = String(expectedFile || '').trim();
+      var body = S.wsRead ? (S.wsRead(file) || '') : '';
+      if (body.trim()) return { file: file, body: body };
+
+      var list = S.listProjectFiles ? S.listProjectFiles() : [];
+      var prefixRules = [
+        { test: /^对话补充_/, pattern: /^对话补充_.+\.ya?ml$/i },
+        { test: /^角色采访_/, pattern: /^角色采访_.+\.ya?ml$/i },
+        { test: /^阶段设定_/, pattern: /^阶段设定_.+\.ya?ml$/i },
+        { test: /^玩家角色_/, pattern: /^玩家角色_.+\.ya?ml$/i }
+      ];
+
+      for (var i = 0; i < prefixRules.length; i++) {
+        var rule = prefixRules[i];
+        if (!rule.test.test(file)) continue;
+        var candidates = list.filter(function (f) { return rule.pattern.test(f); });
+        if (!candidates.length) continue;
+        if (candidates.length === 1) {
+          return { file: candidates[0], body: S.wsRead(candidates[0]) || '' };
+        }
+        var expectedSlug = file.replace(rule.test, '').replace(/\.ya?ml$/i, '');
+        var matched = candidates.find(function (f) {
+          return f.replace(rule.test, '').replace(/\.ya?ml$/i, '') === expectedSlug;
+        });
+        if (matched) return { file: matched, body: S.wsRead(matched) || '' };
       }
-      if (!body || !body.trim()) return false;
+
+      return { file: file, body: '' };
+    };
+
+    S.isTaskFileDone = function (file) {
+      var resolved = S.resolveChecklistFileBody ? S.resolveChecklistFileBody(file) : { file: file, body: S.wsRead ? S.wsRead(file) : '' };
+      var body = resolved.body || '';
+      if (!body.trim()) return false;
       var q = S.assessFileQuality ? S.assessFileQuality(file, body) : { ok: body.trim().length >= 8 };
       return q.ok;
     };
