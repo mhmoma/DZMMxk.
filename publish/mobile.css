@@ -51,7 +51,7 @@
 
   .workspace,
   .workspace-4 {
-    display: block;
+    display: grid;
     flex: 1;
     min-height: 0;
     padding: 6px;
@@ -65,13 +65,22 @@
     border-radius: 8px;
   }
 
-  body.mobile-view-todo .todo-panel,
-  body.mobile-view-chat .chat-panel,
+  body.mobile-view-compose .workspace {
+    grid-template-columns: minmax(210px, 0.82fr) minmax(260px, 1.18fr);
+  }
+
+  body.mobile-view-workspace .workspace {
+    grid-template-columns: 1fr;
+  }
+
+  body.mobile-view-compose .todo-panel,
+  body.mobile-view-compose .chat-panel,
   body.mobile-view-workspace .workspace-panel {
     display: flex;
   }
 
-  body:not(.mobile-view-todo):not(.mobile-view-chat):not(.mobile-view-workspace) .chat-panel {
+  body:not(.mobile-view-compose):not(.mobile-view-workspace) .todo-panel,
+  body:not(.mobile-view-compose):not(.mobile-view-workspace) .chat-panel {
     display: flex;
   }
 
@@ -98,7 +107,33 @@
 
   .todo-panel .panel-body,
   .workspace-preview-pane {
-    padding: 8px;
+    padding: 6px;
+  }
+
+  .todo-panel .panel-head,
+  .chat-panel .panel-head {
+    min-height: 34px;
+  }
+
+  .todo-panel .panel-body {
+    font-size: 12px;
+  }
+
+  .field {
+    gap: 3px;
+    margin-bottom: 7px;
+  }
+
+  .field span {
+    font-size: 11px;
+  }
+
+  .field input,
+  .field select,
+  .field textarea {
+    min-height: 30px;
+    padding: 6px 8px;
+    font-size: 12px;
   }
 
   .chat-messages {
@@ -113,14 +148,14 @@
   }
 
   .chat-compose {
-    padding: 6px 8px;
+    padding: 5px 7px;
   }
 
   .chat-input {
-    min-height: 42px;
-    max-height: 96px;
-    padding: 8px 10px;
-    margin-bottom: 6px;
+    min-height: 36px;
+    max-height: 72px;
+    padding: 7px 9px;
+    margin-bottom: 5px;
     border-radius: 8px;
     font-size: 13px;
   }
@@ -144,15 +179,15 @@
   }
 
   .workspace-split {
-    flex-direction: column;
+    flex-direction: row;
   }
 
   .file-tree {
-    width: 100%;
+    width: min(152px, 26%);
     min-width: 0;
-    max-height: 96px;
-    border-right: none;
-    border-bottom: 1px solid var(--border);
+    max-height: none;
+    border-right: 1px solid var(--border);
+    border-bottom: none;
     padding: 6px;
   }
 
@@ -167,7 +202,7 @@
 
   .mobile-tabbar {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(2, 1fr);
     flex-shrink: 0;
     gap: 4px;
     padding: 6px 8px;

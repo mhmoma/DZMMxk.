@@ -1,6 +1,6 @@
 (function (S) {
   var KEY = 'dzmm_studio_mobile_view_v1';
-  var views = ['todo', 'chat', 'workspace'];
+  var views = ['compose', 'workspace'];
 
   function readSaved() {
     try {
@@ -21,8 +21,8 @@
   }
 
   S.setMobileView = function (view) {
-    if (!isValid(view)) view = 'chat';
-    document.body.classList.remove('mobile-view-todo', 'mobile-view-chat', 'mobile-view-workspace');
+    if (!isValid(view)) view = 'compose';
+    document.body.classList.remove('mobile-view-compose', 'mobile-view-workspace');
     document.body.classList.add('mobile-view-' + view);
     document.querySelectorAll('[data-mobile-view]').forEach(function (btn) {
       var active = btn.getAttribute('data-mobile-view') === view;
@@ -40,6 +40,6 @@
         S.setMobileView(btn.getAttribute('data-mobile-view'));
       });
     });
-    S.setMobileView(readSaved() || 'chat');
+    S.setMobileView(readSaved() || 'compose');
   };
 })(window.DzmmStudio);
