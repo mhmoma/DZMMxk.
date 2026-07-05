@@ -5,13 +5,14 @@
 
   S.buildApiMessages = function () {
     var tools = (S.TOOL_PROMPT || '');
+    var rules = S.state.api && S.state.api.assistantRules ? '【用户自定义助手规则】\n' + S.state.api.assistantRules : '';
     var latest = '';
     for (var i = S.state.chat.messages.length - 1; i >= 0; i--) {
       var m = S.state.chat.messages[i];
       if (m.role === 'user' && m.content) { latest = m.content; break; }
     }
     var ws = S.buildWorkspaceContext(latest);
-    var sys = [tools, ws].filter(Boolean).join('\n\n');
+    var sys = [tools, rules, ws].filter(Boolean).join('\n\n');
     var out = sys ? [{ role: 'system', content: sys }] : [];
     S.state.chat.messages.forEach(function (m) {
       if (m.streaming || !m.content) return;

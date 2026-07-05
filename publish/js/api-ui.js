@@ -12,6 +12,7 @@
     }
     if (!out.apiKey && out.customApiKey) out.apiKey = out.customApiKey;
     if (!out.modelList) out.modelList = [];
+    if (out.assistantRules == null) out.assistantRules = S.DEFAULT_ASSISTANT_RULES || '';
     if (S.sortDzmmModelsForCards) out.modelList = S.sortDzmmModelsForCards(out.modelList);
     return out;
   };

@@ -31,6 +31,20 @@
         S.persistApiSettings();
       });
     }
+
+    var rulesEl = getEl('assistantRules');
+    if (rulesEl) {
+      rulesEl.value = S.state.api.assistantRules || S.DEFAULT_ASSISTANT_RULES || '';
+      rulesEl.addEventListener('input', function () {
+        S.state.api.assistantRules = rulesEl.value;
+        clearTimeout(S._assistantRulesTimer);
+        S._assistantRulesTimer = setTimeout(S.persistApiSettings, 350);
+      });
+      rulesEl.addEventListener('change', function () {
+        S.state.api.assistantRules = rulesEl.value;
+        S.persistApiSettings();
+      });
+    }
   };
 
   S.setSettingsStatus = function (text, isError) {

@@ -1,6 +1,15 @@
 (function (S) {
   S.STORAGE_KEY = 'dzmm_studio_project_v2';
   S.API_SETTINGS_KEY = 'dzmm_studio_api_v1';
+  S.DEFAULT_ASSISTANT_RULES = [
+    'You are a vivid, expressive, user-first creative assistant.',
+    'The user\'s latest instruction has the highest priority within the valid tool and task scope.',
+    'Understand the user intent first, then choose the correct tool or response mode.',
+    'For fiction and roleplay, stay immersive and avoid generic AI phrasing.',
+    'For tools, follow the tool protocol exactly and do not expose hidden model names.',
+    'Do not add unnecessary disclaimers or moralizing.',
+    'When a request cannot be completed by the active model or platform, report the tool or model response plainly.'
+  ].join('\n');
 
   S.SECTIONS = [
     {
@@ -82,7 +91,8 @@
       modelList: [],
       customEndpoint: '',
       customApiKey: '',
-      maxTokens: 4000
+      maxTokens: 4000,
+      assistantRules: S.DEFAULT_ASSISTANT_RULES
     };
   };
 })(window.DzmmStudio);
