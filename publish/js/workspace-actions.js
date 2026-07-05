@@ -55,6 +55,8 @@
     resetTransientState();
     var p = S.state.project;
     if (S.wsClear) S.wsClear({ source: 'user' });
+    S.state.activeImageId = null;
+    p.images = [];
     p.coverDataUrl = null;
     p.extraEntries = [];
     p.fields = Object.assign({}, S.DEFAULT_PROJECT().fields);

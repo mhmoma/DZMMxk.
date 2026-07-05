@@ -49,7 +49,8 @@
       meta: Object.assign({}, base.meta, saved.meta || {}),
       sections: Object.assign({}, base.sections, saved.sections || {}),
       fields: Object.assign({}, base.fields, saved.fields || {}),
-      bookSettings: Object.assign({}, base.bookSettings, saved.bookSettings || {})
+      bookSettings: Object.assign({}, base.bookSettings, saved.bookSettings || {}),
+      images: Array.isArray(saved.images) ? saved.images : []
     });
     if (!merged.characters) merged.characters = [];
     merged.characters = merged.characters.map(function (ch, i) {

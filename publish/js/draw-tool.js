@@ -50,8 +50,14 @@
       var result = await api.generate(payload);
       var images = (result && result.images) || [];
       if (!images.length) return '错误: Im2.0 没有返回图片';
+      var saved = S.addProjectImage ? S.addProjectImage({
+        url: images[0],
+        taskId: result.taskId || '',
+        prompt: prompt,
+        dimension: payload.dimension
+      }) : null;
       if (S.logToolEvent) S.logToolEvent({ tool: TOOL_NAME, status: 'ok', message: '图片生成完成' });
-      return 'Im2.0 已生成图片：\n\n![Im2.0 生成图](' + images[0] + ')';
+      return 'Im2.0 已生成图片' + (saved ? '，已放入 images/' + saved.name : '') + '：\n\n![Im2.0 生成图](' + images[0] + ')';
     } catch (err) {
       console.error('Im2.0 failed:', err.code, err.message, err.stack);
       var message = errorText(err);

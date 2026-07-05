@@ -85,6 +85,7 @@
   function imageToPngDataUrl(dataUrl) {
     return new Promise(function (resolve, reject) {
       var img = new Image();
+      img.crossOrigin = 'anonymous';
       img.onload = function () {
         var canvas = document.createElement('canvas');
         canvas.width = img.naturalWidth || img.width || 400;

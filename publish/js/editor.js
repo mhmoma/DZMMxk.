@@ -78,8 +78,9 @@
   S.renderFileTree = function () {
     if (!els.tree) return;
     var names = S.listProjectFiles();
+    var imageHtml = S.renderImageTree ? S.renderImageTree() : '';
     var root = S.wsRoot ? S.wsRoot() : '';
-    if (!names.length) {
+    if (!names.length && !imageHtml) {
       els.tree.innerHTML = '<p class="file-tree-empty">暂无文件<br><span class="ws-root">' + esc(root || '工作区') + '</span></p>';
       return;
     }
@@ -88,10 +89,15 @@
     els.tree.innerHTML = head + names.map(function (name) {
       var cls = 'file-item' + (name === active ? ' active' : '');
       return '<button type="button" class="' + cls + '" data-file="' + escAttr(name) + '">' + esc(name) + '</button>';
-    }).join('');
+    }).join('') + imageHtml;
     els.tree.querySelectorAll('.file-item').forEach(function (btn) {
       btn.addEventListener('click', function () {
         S.selectFile(btn.getAttribute('data-file'));
+      });
+    });
+    els.tree.querySelectorAll('.image-item').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        if (S.selectProjectImage) S.selectProjectImage(btn.getAttribute('data-image-id'));
       });
     });
   };
@@ -102,6 +108,7 @@
       editorDirty = false;
     }
     S.state.activeFile = name;
+    S.state.activeImageId = null;
     S.renderFileTree();
     S.syncEditorFromFile(name, true);
   };

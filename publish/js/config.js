@@ -68,6 +68,7 @@
         post_history_instructions: '',
         personality: ''
       },
+      images: [],
       coverDataUrl: null
     };
   };
