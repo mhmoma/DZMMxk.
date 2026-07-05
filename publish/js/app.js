@@ -20,6 +20,7 @@
     S.initEditor();
     if (S.initWorkspaceActions) S.initWorkspaceActions();
     if (S.initTaskChecklist) S.initTaskChecklist();
+    if (S.initMobileNav) S.initMobileNav();
 
     S.onChange(function (kind) {
       if (kind === 'preview' || kind === 'project' || kind === 'files' || kind === 'meta' || kind === 'cover') {

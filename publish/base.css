@@ -60,6 +60,6 @@ button { cursor: pointer; border: none; background: none; }
 
 @media (max-width: 760px) {
   :root {
-    --bottom-obstruction: 56px;
+    --bottom-obstruction: 18px;
   }
 }

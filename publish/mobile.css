@@ -1,0 +1,189 @@
+/* Mobile-only workspace switcher. Desktop and landscape tablet rules stay in layout.css. */
+.mobile-tabbar {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  html,
+  body {
+    overflow: hidden;
+  }
+
+  .topbar {
+    gap: 6px;
+    padding: 6px 8px;
+  }
+
+  .brand-mark {
+    display: none;
+  }
+
+  .brand-title {
+    max-width: 96px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 13px;
+  }
+
+  .topbar-actions {
+    flex: 1;
+    flex-wrap: nowrap;
+    gap: 5px;
+    overflow-x: auto;
+    justify-content: flex-end;
+    scrollbar-width: none;
+  }
+
+  .topbar-actions::-webkit-scrollbar,
+  .panel-head-actions::-webkit-scrollbar,
+  .chat-compose-actions::-webkit-scrollbar {
+    display: none;
+  }
+
+  .topbar-actions .btn,
+  .settings-btn {
+    min-height: 30px;
+    padding: 5px 8px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+
+  .workspace,
+  .workspace-4 {
+    display: block;
+    flex: 1;
+    min-height: 0;
+    padding: 6px;
+    overflow: hidden;
+  }
+
+  .panel {
+    display: none;
+    height: 100%;
+    min-height: 0;
+    border-radius: 8px;
+  }
+
+  body.mobile-view-todo .todo-panel,
+  body.mobile-view-chat .chat-panel,
+  body.mobile-view-workspace .workspace-panel {
+    display: flex;
+  }
+
+  body:not(.mobile-view-todo):not(.mobile-view-chat):not(.mobile-view-workspace) .chat-panel {
+    display: flex;
+  }
+
+  .panel-head {
+    min-height: 36px;
+    padding: 7px 9px;
+  }
+
+  .panel-head h2 {
+    font-size: 13px;
+  }
+
+  .panel-head-actions {
+    min-width: 0;
+    gap: 5px;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+  }
+
+  .panel-head-actions .btn,
+  .panel-head-actions .tab {
+    white-space: nowrap;
+  }
+
+  .todo-panel .panel-body,
+  .workspace-preview-pane {
+    padding: 8px;
+  }
+
+  .chat-messages {
+    padding: 8px;
+    gap: 8px;
+  }
+
+  .chat-bubble {
+    max-width: 96%;
+    padding: 8px 10px;
+    font-size: 12px;
+  }
+
+  .chat-compose {
+    padding: 6px 8px;
+  }
+
+  .chat-input {
+    min-height: 42px;
+    max-height: 96px;
+    padding: 8px 10px;
+    margin-bottom: 6px;
+    border-radius: 8px;
+    font-size: 13px;
+  }
+
+  .chat-compose-actions {
+    flex-wrap: nowrap;
+    gap: 6px;
+    overflow-x: auto;
+  }
+
+  .chat-compose-actions .btn {
+    flex: 1 0 auto;
+    min-height: 34px;
+    padding: 6px 9px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  #btnChatSend {
+    min-width: 58px;
+  }
+
+  .workspace-split {
+    flex-direction: column;
+  }
+
+  .file-tree {
+    width: 100%;
+    min-width: 0;
+    max-height: 96px;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+    padding: 6px;
+  }
+
+  .file-editor-area {
+    min-height: 0;
+  }
+
+  .workflow-hint {
+    padding: 6px 8px;
+    font-size: 10px;
+  }
+
+  .mobile-tabbar {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    flex-shrink: 0;
+    gap: 4px;
+    padding: 6px 8px;
+    border-top: 1px solid var(--border);
+    background: rgba(26, 29, 39, 0.98);
+  }
+
+  .mobile-tabbar button {
+    min-height: 36px;
+    border-radius: 8px;
+    color: var(--text-muted);
+    font-size: 12px;
+  }
+
+  .mobile-tabbar button.active {
+    background: rgba(236, 72, 153, 0.16);
+    color: var(--text);
+  }
+}
