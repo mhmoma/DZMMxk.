@@ -202,8 +202,8 @@
     font-size: 10px;
   }
 
-  .chat-task-bar {
-    display: none !important;
+  .todo-output-summary {
+    display: none;
   }
 
   .mobile-tabbar {
