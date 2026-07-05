@@ -116,9 +116,12 @@
       var writes = 0;
       var failures = 0;
       var partials = 0;
-      calls.forEach(function (call) {
-        var result = S.executeTool(call);
+      var draws = 0;
+      for (var ci = 0; ci < calls.length; ci++) {
+        var call = calls[ci];
+        var result = await Promise.resolve(S.executeTool(call));
         var mut = S.isMutatingTool ? S.isMutatingTool(call.name) : call.name === 'write_file';
+        if (call.name === 'Im2.0') draws++;
         var ok = !mut || (S.isToolResultSuccess ? S.isToolResultSuccess(result) : /^已/.test(String(result)));
         if (mut && ok) writes++;
         if (mut && !ok) failures++;
@@ -131,7 +134,7 @@
           file: (S.parseToolArgs(call.name, call.raw) || {}).path || '', message: result
         });
         results.push({ name: call.name, result: result });
-      });
+      }
       var visible = S.stripToolOutput ? S.stripToolOutput(msg.content) : S.stripToolBlocks(msg.content);
       if (writes > 0) {
         visible += (visible ? '\n\n' : '') + '✓ 工具已执行 ' + writes + ' 个文件操作';
@@ -144,6 +147,7 @@
       }
       msg.content = visible;
       var nextHint = '如果任务未完成，请继续输出下一轮 JSON 工具调用；如果已完成，请用普通中文总结。';
+      if (draws > 0) nextHint = 'Im2.0 已返回图片。请用普通中文回复并原样展示工具结果里的 Markdown 图片；不要再次调用 Im2.0。';
       if (failures > 0) {
         nextHint = '刚才的文件操作失败了。请根据错误原因重试；创建完整文件优先使用 write_file 工具块，并提供完整正文。';
         if (taskMode && S.currentTaskFile && S.currentTaskFile()) {

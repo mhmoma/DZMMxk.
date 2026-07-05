@@ -5,6 +5,22 @@
     return d.innerHTML;
   }
 
+  function renderText(role, body) {
+    var text = String(body || '');
+    if (role !== 'assistant') return esc(text);
+    var imgs = [];
+    text = text.replace(/!\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)/g, function (_, alt, url) {
+      var key = '@@IMG' + imgs.length + '@@';
+      imgs.push('<figure class="chat-generated-image"><img src="' + esc(url) + '" alt="' + esc(alt || 'Im2.0 生成图') + '"></figure>');
+      return key;
+    });
+    var safe = esc(text);
+    imgs.forEach(function (html, i) {
+      safe = safe.replace('@@IMG' + i + '@@', html);
+    });
+    return safe;
+  }
+
   S.renderChat = function () {
     var box = document.getElementById('chatMessages');
     if (!box) return;
@@ -26,7 +42,7 @@
             return '\n[写入 ' + name.trim() + ']\n';
           });
         }
-        html += '<div class="' + cls + '"><div class="chat-role">' + (m.role === 'user' ? '你' : 'AI') + '</div><div class="chat-text">' + esc(body || (m.streaming ? '...' : '')) + '</div></div>';
+        html += '<div class="' + cls + '"><div class="chat-role">' + (m.role === 'user' ? '你' : 'AI') + '</div><div class="chat-text">' + renderText(m.role, body || (m.streaming ? '...' : '')) + '</div></div>';
       });
     }
     box.innerHTML = html;

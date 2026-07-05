@@ -381,6 +381,17 @@
   word-break: break-word;
 }
 
+.chat-generated-image {
+  margin: 10px 0 0;
+}
+
+.chat-generated-image img {
+  display: block;
+  width: min(100%, 320px);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
 .chat-compose {
   border-top: 1px solid var(--border);
   padding: 10px 12px;
