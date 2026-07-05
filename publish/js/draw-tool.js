@@ -5,13 +5,22 @@
 
   S.TOOL_PROMPT += [
     '',
-    '【绘画工具】',
-    '当用户明确要求画图、生图、插图、封面、角色立绘、场景图，或当前任务明显需要视觉素材时，调用工具 `Im2.0`。',
-    '对用户只能说工具名 `Im2.0`，不要说出、猜测或展示任何底层模型名称。',
-    '调用前用一句可见中文说明：正在调用 Im2.0，预计约 30 秒。',
-    '只用 JSON 工具调用：{"mode":"tool_call","tool":"Im2.0","args":{"prompt":"图片描述","dimension":"1:1","negativePrompt":"低质量、模糊"}}',
-    'dimension 只能是 "1:1"、"2:3"、"3:2"；不知道比例时用 "1:1"。',
-    '工具返回图片后，在最终回复中展示图片，不要编造未返回的图片链接。'
+    '【Image Tool: Im2.0】',
+    'Use the tool `Im2.0` when the user asks for drawing, image generation, cover art, character portrait, character full body art, scene art, background art, or when the current task clearly needs a visual asset.',
+    'Only mention the public tool name `Im2.0` to the user. Never mention, guess, reveal, or describe any underlying model name.',
+    'Before calling the tool, say visibly in Chinese: 正在调用 Im2.0，预计约 30 秒。',
+    'Call the tool only with JSON: {"mode":"tool_call","tool":"Im2.0","args":{"prompt":"English image prompt","dimension":"1:1","negativePrompt":"English negative prompt"}}',
+    'The `prompt` and `negativePrompt` values MUST be written in English. Do not send Chinese prompts to Im2.0.',
+    'The prompt must be an image prompt, not prose, story, roleplay, YAML, or explanation.',
+    'When workspace files contain useful visual facts, read or use them first: character files for appearance/outfit/personality, background files for world and location, scenario files for the active scene.',
+    'Build the English prompt in this order: subject, appearance, outfit, expression, pose, composition, scene/background, lighting, art style, quality details, intended use.',
+    'For character cover art use dimension "2:3"; for avatar/square portrait use "1:1"; for wide scene/background use "3:2". If uncertain, use "1:1".',
+    'Do not copy long character text into the prompt. Extract concrete visual details and keep the prompt concise, specific, and non-contradictory.',
+    'Good character prompt pattern: solo character, appearance details, outfit details, expression, pose, upper body or full body, composition, background, lighting, anime illustration, clean lineart, high detail.',
+    'Good cover prompt pattern: solo character, full body, looking at viewer, vertical poster composition, detailed outfit, story-relevant background, dramatic lighting, anime key visual, polished illustration.',
+    'Good scene prompt pattern: wide shot, location, era, atmosphere, important objects, cinematic composition, detailed background art, lighting, high detail.',
+    'Use a concise English negativePrompt for technical defects only, for example: low quality, blurry, bad anatomy, extra fingers, missing fingers, watermark, text, jpeg artifacts.',
+    'After the tool returns an image, show the image result. Do not invent image URLs and do not output tool_result JSON.'
   ].join('\n');
 
   function drawApi() {
