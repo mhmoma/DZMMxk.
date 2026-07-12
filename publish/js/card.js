@@ -86,6 +86,8 @@
       return out;
     };
   
+  S.prepareLightExport = S.prepareDzmmExport;
+
     S.buildCard = function (project, options) {
       var allowEmpty = options && options.allowEmpty;
       var meta = project.meta;
@@ -152,8 +154,12 @@
         },
         create_date: createDate
       };
-  
-      return S.prepareDzmmExport(card);
+
+      var profile = meta.platformProfile || 'tavern';
+      if (profile === 'light') {
+        return S.prepareLightExport(card);
+      }
+      return card;
     };
 
   // ========== yaml-build.js ==========

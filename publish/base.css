@@ -43,6 +43,7 @@ button { cursor: pointer; border: none; background: none; }
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
+  scrollbar-gutter: auto;
 }
 
 .hidden, [hidden] { display: none !important; }

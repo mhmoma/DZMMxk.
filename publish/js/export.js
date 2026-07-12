@@ -236,11 +236,16 @@
       if (S.syncLegacyFromFiles) S.syncLegacyFromFiles(S.state.project);
     }
   
-    S.exportJson = function () {
+    S.exportJson = async function () {
       syncBeforeExport();
-      var card = S.buildCard(S.state.project);
-      var name = safeName(card.name);
-      S.downloadBlob(new Blob([JSON.stringify(card, null, 2)], { type: 'application/json' }), name + '.json');
+      try {
+        var card = await S.buildCardAsync(S.state.project);
+        var name = safeName(card.name);
+        S.downloadBlob(new Blob([JSON.stringify(card, null, 2)], { type: 'application/json' }), name + '.json');
+      } catch (err) {
+        console.error('JSON export failed:', err.message, err.stack);
+        S.uiAlert('JSON 导出失败：' + err.message);
+      }
     };
   
     S.exportYaml = function () {
@@ -262,7 +267,7 @@
         if (!ok) return false;
       }
       try {
-        var card = S.buildCard(S.state.project);
+        var card = await S.buildCardAsync(S.state.project);
         var coverBuf = await S.getCoverBuffer(S.state.project);
         var outBuf = S.embedCardInPng(coverBuf, card);
         S.downloadBlob(new Blob([outBuf], { type: 'image/png' }), safeName(card.name) + '.png');
@@ -274,11 +279,11 @@
       }
     };
   
-    S.exportProjectZip = function () {
+    S.exportProjectZip = async function () {
       syncBeforeExport();
       var project = S.state.project;
       var name = safeName(project.meta.name);
-      var card = S.buildCard(project);
+      var card = await S.buildCardAsync(project);
       var files = collectSourceFiles();
       files.push({ path: name + '.yaml', content: S.buildYamlString(project) });
       files.push({ path: 'dist/' + name + '.json', content: JSON.stringify(card, null, 2) });
@@ -289,7 +294,14 @@
       var reader = new FileReader();
       reader.onload = function () {
         try {
-          S.importFromCard(JSON.parse(reader.result));
+          var card = JSON.parse(reader.result);
+          if (card && card.role_card_config && S.loadPlayCard) {
+            S.loadPlayCard(card, file.name);
+            if (S.setAppView) S.setAppView('play');
+            if (onDone) onDone(null);
+            return;
+          }
+          S.importFromCard(card);
           if (onDone) onDone(null);
         } catch (err) {
           console.error('JSON import failed:', err.message, err.stack);

@@ -235,6 +235,23 @@
   font-weight: 600;
 }
 
+.tk-brand {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tk-mark {
+  font-weight: 800;
+  font-size: 15px;
+  letter-spacing: 0.04em;
+  background: linear-gradient(135deg, var(--primary), var(--accent));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
 .chat-status-dot {
   width: 8px;
   height: 8px;
@@ -304,6 +321,15 @@
 .task-check-meta {
   font-size: 11px;
   color: var(--text-muted);
+}
+
+.task-check-hint {
+  margin: 0;
+  padding: 4px 10px 6px;
+  font-size: 11px;
+  color: var(--text-muted);
+  line-height: 1.35;
+  border-bottom: 1px solid var(--border);
 }
 
 .task-check-list {

@@ -1,14 +1,22 @@
 (function (S) {
   // ========== project-files.js ==========
   var FIELD_MAP = {
-      '生成器设定.yaml': 'generator',
-      '背景设定.yaml': 'background',
-      '规则.yaml': 'rules',
+      '生成器.yaml': 'generator',
+      '世界背景.yaml': 'background',
+      '写作规则.yaml': 'rules',
       '开场白.md': 'opening',
-      '情景.yaml': 'scenario',
-      '对话示例.md': 'dialogue',
-      '创作者注释.md': 'creatorNotes'
+      '当前情景.yaml': 'scenario',
+      '对话样例.md': 'dialogue',
+      '上架说明.md': 'creatorNotes'
     };
+
+    function readMappedFile(files, canonical) {
+      var variants = S.outputFileVariants ? S.outputFileVariants(canonical) : [canonical];
+      for (var i = 0; i < variants.length; i++) {
+        if (files[variants[i]] !== undefined) return files[variants[i]];
+      }
+      return '';
+    }
   
     S.ensureProjectFiles = function (project) {
       if (!project.files) project.files = {};
@@ -16,11 +24,12 @@
     };
   
     S.fileSortKey = function (name) {
-      var base = { '生成器设定.yaml': 1, '背景设定.yaml': 2, '规则.yaml': 3 };
-      if (base[name]) return base[name];
-      if (name.indexOf('角色设定_') === 0) return 10;
-      var tail = { '开场白.md': 20, '情景.yaml': 21, '对话示例.md': 22, '创作者注释.md': 23 };
-      return tail[name] || 40;
+      var canonical = S.canonicalOutputFile ? S.canonicalOutputFile(name) : name;
+      var base = { '生成器.yaml': 1, '世界背景.yaml': 2, '写作规则.yaml': 3 };
+      if (base[canonical]) return base[canonical];
+      if (/^(人物|角色设定)_/.test(canonical)) return 10;
+      var tail = { '开场白.md': 20, '当前情景.yaml': 21, '对话样例.md': 22, '上架说明.md': 23 };
+      return tail[canonical] || 40;
     };
   
     S.listProjectFiles = function () {
@@ -40,12 +49,13 @@
       var files = S.wsList ? fileMapFromWs() : S.ensureProjectFiles(project);
       if (!project.sections) project.sections = S.DEFAULT_PROJECT().sections;
       Object.keys(FIELD_MAP).forEach(function (fname) {
-        project.sections[FIELD_MAP[fname]] = files[fname] !== undefined ? files[fname] : '';
+        project.sections[FIELD_MAP[fname]] = readMappedFile(files, fname);
       });
       var chars = [];
       Object.keys(files).forEach(function (fname) {
-        if (fname.indexOf('角色设定_') !== 0) return;
-        var slot = fname.replace('角色设定_', '').replace('.yaml', '');
+        var m = fname.match(/^(人物|角色设定)_(.+)\.ya?ml$/i);
+        if (!m) return;
+        var slot = m[2];
         chars.push({ id: 'c' + (chars.length + 1), slot: slot, name: slot, content: files[fname] || '' });
       });
       project.characters = chars;
@@ -73,7 +83,7 @@
       (project.characters || []).forEach(function (ch, i) {
         if (!ch.content || !String(ch.content).trim()) return;
         var slot = ch.slot || ch.name || (i === 0 ? '主角' : '角色' + i);
-        project.files['角色设定_' + slot + '.yaml'] = ch.content;
+        project.files[S.characterOutputFile ? S.characterOutputFile(slot) : ('人物_' + slot + '.yaml')] = ch.content;
       });
       S.syncLegacyFromFiles(project);
       return project;
@@ -103,8 +113,8 @@
     };
 
   // ========== book-settings.js ==========
-  var CORE_FILE = /^(生成器设定|背景设定|规则|对话示例)\.(ya?ml|md)$/i;
-    var ROLE_FILE = /^角色设定_/;
+  var CORE_FILE = /^(生成器|生成器设定|世界背景|背景设定|写作规则|规则|对话样例|对话示例)\.(ya?ml|md)$/i;
+    var ROLE_FILE = /^(人物|角色设定)_/;
     var EXTRA_KEY_HINT = /^(地点|组织|势力|道具|物品|事件|剧情|支线|人物|NPC|关系|术语|设定|地点设定|世界书)[_-]?/;
   
     S.bookSettingKey = function (cfg) {
@@ -225,18 +235,24 @@
         }
       });
     }
-    function persist() {
+    function persist(opts) {
       var p = S.state.project;
       S.ensureProjectFiles(p);
       p.files = fileMap();
       S.syncLegacyFromFiles(p);
       clearTimeout(persistTimer);
+      if (opts && opts.immediate) {
+        S.setProject(p, 'files');
+        return;
+      }
       persistTimer = setTimeout(function () {
         S.setProject(p, 'files');
       }, 400);
     }
     function normName(name) {
       name = String(name || '').trim().replace(/\\/g, '/');
+      if (name.indexOf(S.PATH_WRITING + '/') === 0 || name.indexOf(S.PATH_VARIABLE + '/') === 0) return name;
+      if (name.indexOf(S.LEGACY_PATH_WRITING + '/') === 0 || name.indexOf(S.LEGACY_PATH_VARIABLE + '/') === 0) return name;
       var root = S.wsRoot();
       if (name.indexOf(root) === 0) name = name.slice(root.length);
       if (name.indexOf('作品/') === 0) {
@@ -260,6 +276,24 @@
     };
     S.wsGetRev = function () { return store.rev; };
     S.wsOnChange = function (fn) { listeners.push(fn); };
+    S.wsBulkLoad = function (filesMap, opts) {
+      opts = opts || {};
+      store.files = {};
+      Object.keys(filesMap || {}).forEach(function (k) {
+        var name = normName(k);
+        if (!name) return;
+        store.files[name] = {
+          content: filesMap[k],
+          ts: Date.now(),
+          source: opts.source || 'disk'
+        };
+      });
+      store.rev++;
+      if (!opts.silent) {
+        persist();
+        notify(null, { bulk: true });
+      }
+    };
     S.wsList = function () {
       return Object.keys(store.files).sort(function (a, b) {
         var d = S.fileSortKey(a) - S.fileSortKey(b);
@@ -269,6 +303,9 @@
     S.wsRead = function (name) {
       var f = store.files[normName(name)];
       return f ? f.content : '';
+    };
+    S.wsFileHasContent = function (name) {
+      return !!String(S.wsRead(name) || '').trim();
     };
     S.wsWrite = function (name, content, opts) {
       opts = opts || {};
@@ -288,10 +325,14 @@
         source: opts.source || 'ai'
       };
       store.rev++;
+      var prevContent = prev ? prev.content : '';
       if (opts.select) S.state.activeFile = name;
       else if (!S.state.activeFile) S.state.activeFile = name;
-      persist();
-      notify(name, opts);
+      persist({ immediate: opts.source === 'ai' || opts.source === 'disk' });
+      notify(name, Object.assign({}, opts, { prevContent: prevContent }));
+      if (S.wsAfterWrite) {
+        try { S.wsAfterWrite(name, content, opts); } catch (err) { console.error('wsAfterWrite:', err.message); }
+      }
       if (S.renderTaskChecklist) S.renderTaskChecklist();
       return true;
     };
@@ -306,6 +347,9 @@
       }
       persist();
       notify(name, Object.assign({}, opts, { deleted: true }));
+      if (S.wsAfterDelete) {
+        try { S.wsAfterDelete(name, opts); } catch (err) { console.error('wsAfterDelete:', err.message); }
+      }
       if (S.renderTaskChecklist) S.renderTaskChecklist();
       return true;
     };
@@ -316,6 +360,9 @@
       S.state.activeFile = null;
       persist();
       notify(null, Object.assign({}, opts, { cleared: true }));
+      if (S.wsAfterClear) {
+        try { S.wsAfterClear(opts); } catch (err) { console.error('wsAfterClear:', err.message); }
+      }
       if (S.renderTaskChecklist) S.renderTaskChecklist();
     };
     S.wsApplyText = function (text, cache, opts) {
@@ -400,7 +447,12 @@
       name = String(name || '').trim();
       if (!name || name.length > 120) return false;
       if (BAD_NAME.test(name)) return false;
-      if (!EXT_OK.test(name)) return false;
+      var profile = (S.state && S.state.project && S.state.project.meta && S.state.project.meta.platformProfile) || 'tavern';
+      var extOk = EXT_OK.test(name);
+      if (!extOk && profile === 'tavern') {
+        extOk = /\.(xyaml|js|html)$/i.test(name);
+      }
+      if (!extOk) return false;
       if (/[\r\n<>]/.test(name)) return false;
       return true;
     };
@@ -439,7 +491,7 @@
 
   // ========== workspace-context.js ==========
   var TOPIC_RULES = [
-      { keys: ['背景', '世界观', '背景故事', '背景设定', '世界设定'], file: '背景设定.yaml' },
+      { keys: ['背景', '世界观', '背景故事', '背景设定', '世界设定', '世界背景'], file: '世界背景.yaml' },
       { keys: ['规则', '防抢话', 'rule'], file: '规则.yaml' },
       { keys: ['开场', '开场白'], file: '开场白.md' },
       { keys: ['情景', '场景', 'scenario'], file: '情景.yaml' },
@@ -491,34 +543,21 @@
       return { total: 12000, perFile: 2200, label: '摘录' };
     }
   
-    S.buildWorkspaceContext = function (query) {
+    S.buildWorkspaceContext = function () {
       var snap = S.wsSnapshot ? S.wsSnapshot() : { root: '', files: S.listProjectFiles() };
-      var tokens = S.cardTokenStats ? S.cardTokenStats(S.state.project) : null;
-      var picked = S.resolveRelevantFiles ? S.resolveRelevantFiles(query || '') : [];
-      var used = {};
-      var ctx = contextBudget();
-      var budget = ctx.total;
-      var fileBlocks = [];
-      picked.forEach(function (file) {
-        if (used[file] || budget <= 0) return;
-        used[file] = true;
-        var body = S.wsRead ? S.wsRead(file) : '';
-        if (!body || !body.trim()) return;
-        var take = Math.min(ctx.perFile, budget);
-        var clipped = clip(body, take);
-        budget -= clipped.length;
-        fileBlocks.push('## ' + file + '\n' + clipped);
-      });
+      var files = snap.files || [];
+      var hasTodo = files.indexOf('to-do.md') >= 0 || files.indexOf(S.TODO_FILENAME || 'to-do.md') >= 0;
       var lines = [
         '【工作区】',
-        '事实规则：聊天历史只是线索；下列工作区文件和工具结果才是当前真实状态。',
         '路径：' + (snap.root || '作品/'),
-        '当前文件：' + (S.state.activeFile || '无'),
-        '文件：' + (snap.files.length ? snap.files.join('、') : '（空）'),
-        '上下文策略：' + ctx.label + '（模型 ' + ((S.state.api && S.state.api.model) || '未选择') + '）',
-        tokens ? '角色卡总Token估算：' + tokens.total + '（字段 ' + tokens.fields + '，世界书 ' + tokens.book + '）' : '',
-        fileBlocks.length ? '【已写入文件内容' + (ctx.label === '摘录' ? '摘录' : '') + '】\n' + fileBlocks.join('\n\n') : ''
-      ].filter(Boolean);
+        '文件：' + (files.length ? files.join('、') : '（空）'),
+        '当前打开：' + (S.state.activeFile || '无')
+      ];
+      if (hasTodo) {
+        lines.push('文档：`to-do.md` 等工作区文件可用 read 查看；虚拟指导模板路径 `写作指南/…`、`变量指南/…`（list_dir 可见）。');
+      } else {
+        lines.push('指导模板（只读）：`写作指南/…`、`变量指南/…`（list_dir 可见）。');
+      }
       return lines.join('\n');
     };
   

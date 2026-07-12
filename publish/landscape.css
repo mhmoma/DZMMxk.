@@ -3,9 +3,8 @@
     padding: 8px;
   }
 
-  .chat-bubble {
-    max-width: 94%;
-    padding: 7px 9px;
+  .chat-turn {
+    padding: 10px 12px;
     font-size: 12px;
   }
 

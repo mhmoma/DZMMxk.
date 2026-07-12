@@ -1,61 +1,129 @@
 (function (S) {
-  // ========== task-flow.js ==========
-  function norm(name) {
-      return S.normWsPath ? S.normWsPath(name) : String(name || '').trim();
+  // ========== task-flow.js — 清单 UI + 磁盘进度对照（不进 system prompt，不驱动助手）==========
+
+  S.buildChecklistContext = function () {
+    var list = S.state.taskChecklist;
+    if (!list || !list.length) return '';
+    if (S.syncTaskChecklist) S.syncTaskChecklist();
+    var lines = list.map(function (it) {
+      var mark = it.done ? '✓' : '○';
+      return '  ' + mark + ' ' + (it.label || it.file || it.virtual);
+    });
+    return ['【创作进度】', lines.join('\n')].join('\n');
+  };
+
+  function todoMarkdownSource() {
+    return String(S.wsRead ? S.wsRead(S.TODO_FILENAME || 'to-do.md') : '' || '');
+  }
+
+  /** 基本信息 + 额外需求，注入 system 一次即可 */
+  S.buildTodoGlobalSpec = function () {
+    var src = todoMarkdownSource();
+    if (!src.trim()) return '';
+    var parts = [];
+    var basicM = src.match(/##\s*基本信息[\s\S]*?(?=\n##\s|$)/);
+    if (basicM) parts.push(basicM[0].trim());
+    var extraM = src.match(/##\s*额外需求[\s\S]*?(?=\n##\s|$)/);
+    if (extraM) parts.push(extraM[0].trim());
+    var joined = parts.join('\n\n');
+    if (!joined) return '';
+    return joined.length > 2800 ? joined.slice(0, 2800) + '\n...(全局规格已截断)' : joined;
+  };
+
+  /** 从 to-do.md 截取与某一产出文件相关的章节（用户点名某文件时可供拼进对话） */
+  S.extractTodoSpecForFile = function (file) {
+    file = String(file || '').trim();
+    if (S.canonicalOutputFile) file = S.canonicalOutputFile(file);
+    if (!file) return '';
+    var src = todoMarkdownSource();
+    if (!src.trim()) return '';
+
+    function sliceSectionAt(idx) {
+      if (idx < 0) return '';
+      var before = src.slice(0, idx);
+      var h4 = before.lastIndexOf('\n#### ');
+      var h3 = before.lastIndexOf('\n### ');
+      var sectionStart = Math.max(h4, h3);
+      if (sectionStart < 0) {
+        var h2 = before.lastIndexOf('\n## ');
+        sectionStart = h2 >= 0 ? h2 : 0;
+      } else {
+        sectionStart += 1;
+      }
+      var after = src.slice(idx);
+      var endRel = after.search(/\n---\s*\n/);
+      var end = idx + (endRel >= 0 ? endRel : after.length);
+      var section = src.slice(sectionStart, end).trim();
+      var max = 4500;
+      return section.length > max ? section.slice(0, max) + '\n...(该节规格已截断)' : section;
     }
-  
-    function taskFiles() {
-      return (S.state.taskChecklist || []).filter(function (it) { return it.file; }).map(function (it) { return it.file; });
+
+    var markers = ['**产出文件：** `' + file + '`', '**产出文件:** `' + file + '`'];
+    if (S.outputFileVariants) {
+      S.outputFileVariants(file).forEach(function (v) {
+        if (v !== file) {
+          markers.push('**产出文件：** `' + v + '`');
+          markers.push('**产出文件:** `' + v + '`');
+        }
+      });
     }
-  
-    function editableFiles() {
-      var out = taskFiles();
-      if (S.listProjectFiles) out = out.concat(S.listProjectFiles());
-      return out.filter(function (f, i, a) { return f && a.indexOf(f) === i; });
+    for (var i = 0; i < markers.length; i++) {
+      var p = src.indexOf(markers[i]);
+      if (p >= 0) return sliceSectionAt(p);
     }
-  
-    function inTaskList(file) {
-      var f = norm(file);
-      return taskFiles().indexOf(f) >= 0;
+
+    var tplKey = S.resolveBuiltinTemplateKey ? S.resolveBuiltinTemplateKey(file) : '';
+    if (tplKey) {
+      var tplRef = S.PATH_WRITING + '/' + tplKey;
+      var ti = src.indexOf('`' + tplRef + '`');
+      if (ti < 0) ti = src.indexOf(tplRef);
+      if (ti < 0) {
+        tplRef = S.LEGACY_PATH_WRITING + '/' + tplKey;
+        ti = src.indexOf('`' + tplRef + '`');
+        if (ti < 0) ti = src.indexOf(tplRef);
+      }
+      if (ti >= 0) return sliceSectionAt(ti);
     }
-  
-    function continueLike(text) {
-      return /^(继续|继续写|续写|接着写|下一个|下一张|下一步|继续下一项|可以|好|好的|行|嗯|同意|继续吧)$/.test(String(text || '').trim());
+
+    if (/^(人物|角色设定)_/.test(file)) {
+      var charName = file.replace(/^(人物|角色设定)_/, '').replace(/\.ya?ml$/i, '');
+      var ci = src.indexOf('**角色名称：** ' + charName);
+      if (ci < 0) ci = src.indexOf('**姓名：** ' + charName);
+      if (ci >= 0) return sliceSectionAt(ci);
     }
-  
-    function workspaceReply(text) {
-      if (!/^(查看|列出|显示|看看)?\s*工作区(文件)?$|^工作区文件$|^list files$/i.test(String(text || '').trim())) return '';
-      var files = S.listProjectFiles ? S.listProjectFiles() : [];
-      if (!files.length) return '工作区为空。';
-      return '工作区真实文件：\n' + files.map(function (f) {
-        return '- `' + f + '`（' + ((S.wsRead && S.wsRead(f)) || '').length + ' 字）';
-      }).join('\n');
-    }
-  
-    function taskPrompt(file, forced) {
-      var base = forced ? '用户要求修正输出文件' : '请按任务清单处理当前待办输出文件';
-      return [
-        '继续下一项：' + base + (file ? ' `' + file + '`' : '') + '。',
-        file ? '本轮只能创建或修改这个文件。' : '本轮只能处理下一个未完成输出文件。',
-        '必须使用 write_file 工具块写入工作区；普通回复不会写入。',
-        '写入前以工作区文件和工具结果为准，不要相信聊天里曾经说过“已创建”。',
-        forced ? '这是用户指定修改，不要推进任务清单下一项；必须根据最新纠错改变内容。' : '每轮只完成一个文件操作，写完后停止等待用户继续。',
-        '不要保留与当前角色设定冲突的旧姓名、旧性别、旧关系；玩家统一用 {{user}}。'
-      ].join('\n');
-    }
-    S.buildTaskPrompt = taskPrompt;
-  
-    function parseChecklistMarkdown(text) {
+
+    return '';
+  };
+
+  function isTodoMarkdown(text) {
+    return /^# (?:DZMM )?角色卡创作任务清单/m.test(String(text || '').trim());
+  }
+
+  S.isTodoMarkdown = isTodoMarkdown;
+
+  S.isProtectedWorkspaceFile = function (path) {
+    path = S.normWsPath ? S.normWsPath(path) : String(path || '').trim();
+    return path === (S.TODO_FILENAME || 'to-do.md');
+  };
+
+  function parseChecklistMarkdown(text) {
       var src = String(text || '');
-      if (src.indexOf('# DZMM 角色卡创作任务清单') !== 0) return [];
+      if (!isTodoMarkdown(src)) return [];
       var found = [];
-      src.replace(/\*\*输出文件：\*\*([^\n]+)/g, function (_, line) {
-        line.replace(/`([^`]+\.(?:ya?ml|md))`/gi, function (m, file) {
+      src.replace(/\*\*(?:产出|输出)文件[：:]\*\*[^\n]*/gi, function (line) {
+        line.replace(/`([^`]+\.(?:ya?ml|md|xyaml|js|html))`/gi, function (m, file) {
           if (found.indexOf(file) < 0) found.push(file);
           return m;
         });
-        return _;
+        return line;
       });
+      if (!found.length) {
+        src.replace(/- \[ \] ([^\n]+)/g, function (_, label) {
+          var m = String(label || '').match(/([\w\u4e00-\u9fff\[\]\-\.]+\.(?:ya?ml|md|xyaml|js|html))/i);
+          if (m && found.indexOf(m[1]) < 0) found.push(m[1]);
+          return _;
+        });
+      }
       return found;
     }
   
@@ -70,110 +138,39 @@
       if (S.renderTaskChecklist) S.renderTaskChecklist();
       return true;
     };
-  
-    S.beginTaskTurn = function (file, opts) {
-      opts = opts || {};
-      S.state.taskTurnActive = true;
-      S.state.taskExpectedForced = !!opts.force;
-      S.state.taskExpectedFile = file ? norm(file) : (S.getNextPendingTaskFile ? S.getNextPendingTaskFile() : '');
-    };
-  
-    S.endTaskTurn = function () {
-      S.state.taskTurnActive = false;
-      S.state.taskExpectedForced = false;
-    };
-  
-    S.currentTaskFile = function () {
-      var f = S.state.taskExpectedFile || '';
-      if (f && S.state.taskExpectedForced) return f;
-      if (f && !inTaskList(f)) return '';
-      if (f && (!S.isTaskFileDone || !S.isTaskFileDone(f))) return f;
-      return S.getNextPendingTaskFile ? S.getNextPendingTaskFile() : '';
-    };
-  
-    S.resolveTaskIntent = function (text) {
-      var raw = String(text || '').trim();
-      var direct = workspaceReply(raw);
-      if (direct) return { kind: 'direct', reply: direct };
-      if (raw.indexOf('# DZMM 角色卡创作任务清单') === 0) {
-        S.state.pendingEditAction = null;
-        if (S.setTaskChecklistFromMarkdown) S.setTaskChecklistFromMarkdown(raw);
-        var first = S.getNextPendingTaskFile ? S.getNextPendingTaskFile() : '';
-        if (S.beginTaskTurn) S.beginTaskTurn(first);
-        return { kind: 'start_task', hidden: taskPrompt(first, false) };
-      }
-      var pending = S.resolvePendingEditIntent ? S.resolvePendingEditIntent(raw) : null;
-      if (pending) return pending;
-      if (continueLike(raw) && S.state.taskChecklist && S.state.taskChecklist.length) {
-        var next = S.getNextPendingTaskFile ? S.getNextPendingTaskFile() : '';
-        if (!next) return { kind: 'direct', reply: '当前任务清单没有下一个待写文件。需要修改某个文件时，请直接说文件名，例如“修改角色设定_主角.yaml”；如果只剩导出项，请直接使用导出 PNG。' };
-        if (S.beginTaskTurn) S.beginTaskTurn(next);
-        return { kind: 'continue_task', hidden: taskPrompt(next, false) };
-      }
-      var directive = S.taskDirectiveFromUser ? S.taskDirectiveFromUser(raw) : '';
-      if (directive) return { kind: 'modify_file', hidden: directive };
-      return { kind: 'none' };
-    };
-  
-    S.taskDirectiveFromUser = function (text) {
-      var t = String(text || '');
-      var hit = S.resolveMentionedWorkspaceFile ? S.resolveMentionedWorkspaceFile(t) : '';
-      if (!hit) hit = editableFiles().find(function (file) {
-        var base = file.replace(/\.(ya?ml|md)$/i, '').replace(/^角色设定_/, '');
-        return t.indexOf(file) >= 0 || (base && t.indexOf(base) >= 0);
-      });
-      if (!hit && /没(有)?(改|更新|写入)|不对|错了|重新|重写|哪来的|根据模板改|按模板改/.test(t)) {
-        var active = S.state.activeFile || '';
-        if (active && editableFiles().indexOf(active) >= 0) hit = active;
-      }
-      if (!hit) return '';
-      S.state.pendingEditAction = null;
-      S.beginTaskTurn(hit, { force: true });
-      return taskPrompt(hit, true);
-    };
-  
-    S.taskToolGuard = function (call) {
-      if (!S.isTaskTurn || !S.isTaskTurn() || !S.isMutatingTool || !S.isMutatingTool(call.name)) return '';
-      var expected = S.currentTaskFile ? S.currentTaskFile() : '';
-      var args = S.parseToolArgs ? S.parseToolArgs(call.name, call.raw) : {};
-      var path = norm(args.path || '');
-      if (path && !inTaskList(path) && !(S.state.taskExpectedForced && expected && path === expected)) return '错误: `' + path + '` 不在当前任务清单输出文件中，不能写入。请只处理清单里的待办文件。';
-      if (!expected) return '错误: 当前任务清单没有待处理的输出文件，禁止继续写入；请总结已完成内容或等待用户新建任务。';
-      if (path && path !== expected) return '错误: 当前任务锁定为 ' + expected + '，不能写入 ' + path + '。请改写当前任务文件。';
-      return '';
-    };
-  
-    var oldExecute = S.executeTool;
-    S.executeTool = function (call) {
-      var blocked = S.taskToolGuard ? S.taskToolGuard(call) : '';
-      if (blocked) return blocked;
-      return oldExecute(call);
-    };
 
   // ========== task-checklist.js ==========
   S.TASK_CHECKLIST_KEY = 'dzmm_studio_task_checklist_v1';
     S.TASK_CHECKLIST_POS_KEY = 'dzmm_studio_task_checklist_pos_v1';
   
+    S.addTavernChecklistItems = function (items, form) {
+      if (!form || form.platformProfile === 'light' || !S.getTavernTodoFiles) return;
+      S.getTavernTodoFiles(form).forEach(function (file) {
+        items.push({ file: file, label: file });
+      });
+    };
+
     S.buildChecklistFromForm = function (form) {
       var w = form.workName || '作品名称';
       var items = [];
-      if (form.needBackground) items.push({ file: '背景设定.yaml', label: '背景设定.yaml' });
-      if (form.cardType === 'generator') items.push({ file: '生成器设定.yaml', label: '生成器设定.yaml' });
+      if (form.needBackground) items.push({ file: '世界背景.yaml', label: '世界背景.yaml' });
+      if (form.cardType === 'generator') items.push({ file: '生成器.yaml', label: '生成器.yaml' });
       if (form.needCharacter !== false) {
         (form.characters || []).forEach(function (ch) {
           var n = (ch.name || '').trim() || '主角';
-          items.push({ file: '角色设定_' + n + '.yaml', label: '角色设定_' + n + '.yaml' });
+          items.push({ file: S.characterOutputFile(n), label: S.characterOutputFile(n) });
         });
-        if (!items.some(function (it) { return it.file.indexOf('角色设定_') === 0; })) {
-          items.push({ file: '角色设定_主角.yaml', label: '角色设定_主角.yaml' });
+        if (!items.some(function (it) { return /^人物_/.test(it.file); })) {
+          items.push({ file: '人物_主角.yaml', label: '人物_主角.yaml' });
         }
       }
-      items.push({ file: '规则.yaml', label: '规则.yaml' });
+      items.push({ file: '写作规则.yaml', label: '写作规则.yaml' });
       if (form.needOpening) items.push({ file: '开场白.md', label: '开场白.md' });
-      if (form.needScenario) items.push({ file: '情景.yaml', label: '情景.yaml' });
-      if (form.needDialogue) items.push({ file: '对话示例.md', label: '对话示例.md' });
+      if (form.needScenario) items.push({ file: '当前情景.yaml', label: '当前情景.yaml' });
+      if (form.needDialogue) items.push({ file: '对话样例.md', label: '对话样例.md' });
       if (S.addAdvancedChecklistItems) S.addAdvancedChecklistItems(items, form);
-      items.push({ file: '创作者注释.md', label: '创作者注释.md' });
+      if (S.addTavernChecklistItems) S.addTavernChecklistItems(items, form);
+      items.push({ file: '上架说明.md', label: '上架说明.md' });
       items.push({ virtual: 'yaml', label: w + '.yaml' });
       items.push({ virtual: 'png', label: '导出 PNG 上架' });
       return items.map(function (it) {
@@ -234,7 +231,8 @@
       box.hidden = false;
       var done = list.filter(function (it) { return it.done; }).length;
       var html = '<div class="task-check-head"><span>创作进度</span><span class="task-check-meta">' +
-        done + '/' + list.length + '</span><button type="button" class="task-check-toggle" aria-label="折叠创作进度" aria-expanded="true"></button></div><ul class="task-check-list">';
+        done + '/' + list.length + '</span><button type="button" class="task-check-toggle" aria-label="折叠创作进度" aria-expanded="true"></button></div>' +
+        '<p class="task-check-hint">对照磁盘文件用，需在对话中下达指令</p><ul class="task-check-list">';
       list.forEach(function (it) {
         var cls = it.done ? 'done' : 'pending';
         html += '<li class="task-check-item ' + cls + '"><span class="task-check-box">' +
@@ -252,24 +250,9 @@
       for (var i = 0; i < list.length; i++) {
         if (!list[i].done && list[i].file) return list[i].file;
       }
-      return '';
-    };
-    S.buildTaskToolRetryPrompt = function () {
-      var file = S.getNextPendingTaskFile ? S.getNextPendingTaskFile() : '';
-      return [
-        '【强制工具执行】',
-        '你刚才没有写入工作区文件，普通回复无效。',
-        file ? '本轮只处理这个输出文件：`' + file + '`。' : '本轮只处理下一个未完成输出文件。',
-        '必须立即输出 write_file 工具块，不要解释、不要说“我将创建”。',
-        '格式：',
-        '<<<TOOL:write_file>>>',
-        'path: ' + (file || '文件名.yaml'),
-        '---',
-        '完整文件正文',
-        '<<<END_TOOL>>>'
-      ].join('\n');
-    };
-  
+    return '';
+  };
+
     function esc(s) {
       return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
     }
@@ -292,12 +275,18 @@
   
     S.restoreTaskChecklistPosition = async function () {
       var box = document.getElementById('chatTaskChecklist');
-      if (!box) return;
+      var panel = document.getElementById('chatPanel');
+      if (!box || !panel) return;
       if (window.matchMedia && window.matchMedia('(max-width: 760px)').matches) return;
       var pos = await S._kvGet(S.TASK_CHECKLIST_POS_KEY);
       if (!pos || typeof pos !== 'object') return;
-      box.style.left = pos.left + 'px';
-      box.style.top = pos.top + 'px';
+      var bottomGap = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--bottom-obstruction')) || 8;
+      var maxLeft = Math.max(8, panel.clientWidth - box.offsetWidth - 8);
+      var maxTop = Math.max(8, panel.clientHeight - box.offsetHeight - bottomGap);
+      var left = clamp(pos.left, 8, maxLeft);
+      var top = clamp(pos.top, 8, maxTop);
+      box.style.left = left + 'px';
+      box.style.top = top + 'px';
       box.style.right = 'auto';
     };
   
@@ -533,10 +522,10 @@
     }
   
     function draftAdvanced(file, m) {
-      var name = file.replace(/^(对话补充_|角色采访_|阶段设定_)/, '').replace(/\.(ya?ml|md)$/i, '') || '{{char}}';
-      if (/^玩家角色_/.test(file)) return '<protagonist_profile>\n核心身份:\n  名称: {{user}}\n  标签: 与' + m.name + '世界观相容的玩家角色\n背景:\n  {{user}}拥有可自由发挥的过去，目前因剧情起点进入主要舞台。\n外貌描写:\n  外貌细节由玩家自行决定，设定仅保留不冲突的基础存在感。\n性格:\n  不固定{{user}}的具体性格，允许玩家通过选择和对话塑造。\n能力:\n  具备参与当前故事的基础行动能力，但不预设全能。\n</protagonist_profile>';
-      if (/^对话补充_/.test(file)) return '<character_dialogue_corpus character="' + name + '">\nentries:\n  - dialogue_entry:\n      situation: "日常问候"\n      tone_emotion: "自然、贴近人设"\n      dialogue: |\n        {{char}}看向{{user}}，用符合自身性格的方式开启对话，语气不过度夸张。\n  - dialogue_entry:\n      situation: "意见分歧"\n      tone_emotion: "克制但有立场"\n      dialogue: |\n        {{char}}没有替{{user}}下决定，而是表达自己的判断并等待回应。\n  - dialogue_entry:\n      situation: "保护重要之人"\n      tone_emotion: "坚定、警觉"\n      dialogue: |\n        {{char}}会优先确认{{user}}的处境，再用行动而非空话推进场景。\n  - dialogue_entry:\n      situation: "触及软肋"\n      tone_emotion: "犹豫、短暂防御"\n      dialogue: |\n        {{char}}的回答变慢，动作暴露真实情绪，但仍保持角色底线。\n  - dialogue_entry:\n      situation: "关键决定"\n      tone_emotion: "认真、主动"\n      dialogue: |\n        {{char}}说明选择的代价和理由，把最终决定权留给{{user}}。\n</character_dialogue_corpus>';
-      if (/^角色采访_/.test(file)) return '<character_interview character="' + name + '">\ninterview_session:\n  - 核心动机:\n      question: "你真正想守住的东西是什么？"\n      answer: |\n        {{char}}沉默片刻，回答中透露目标、恐惧和不愿承认的软弱。\n  - 过去转折:\n      question: "有没有一个时刻改变了你？"\n      answer: |\n        {{char}}回忆关键事件，动作和语气显示这段经历仍影响现在。\n  - 关系边界:\n      question: "你如何看待{{user}}？"\n      answer: |\n        {{char}}不会替{{user}}定义关系，只表达自身态度和保留。\n</character_interview>';
+      var name = file.replace(/^(台词库_|对话补充_|角色访谈_|角色采访_|阶段设定_)/, '').replace(/\.(ya?ml|md)$/i, '') || '{{char}}';
+      if (/^(玩家档案|玩家角色_)/.test(file)) return '<protagonist_profile>\n核心身份:\n  名称: {{user}}\n  标签: 与' + m.name + '世界观相容的玩家角色\n背景:\n  {{user}}拥有可自由发挥的过去，目前因剧情起点进入主要舞台。\n外貌描写:\n  外貌细节由玩家自行决定，设定仅保留不冲突的基础存在感。\n性格:\n  不固定{{user}}的具体性格，允许玩家通过选择和对话塑造。\n能力:\n  具备参与当前故事的基础行动能力，但不预设全能。\n</protagonist_profile>';
+      if (/^(台词库_|对话补充_)/.test(file)) return '<character_dialogue_corpus character="' + name + '">\nentries:\n  - dialogue_entry:\n      situation: "日常问候"\n      tone_emotion: "自然、贴近人设"\n      dialogue: |\n        {{char}}看向{{user}}，用符合自身性格的方式开启对话，语气不过度夸张。\n  - dialogue_entry:\n      situation: "意见分歧"\n      tone_emotion: "克制但有立场"\n      dialogue: |\n        {{char}}没有替{{user}}下决定，而是表达自己的判断并等待回应。\n  - dialogue_entry:\n      situation: "保护重要之人"\n      tone_emotion: "坚定、警觉"\n      dialogue: |\n        {{char}}会优先确认{{user}}的处境，再用行动而非空话推进场景。\n  - dialogue_entry:\n      situation: "触及软肋"\n      tone_emotion: "犹豫、短暂防御"\n      dialogue: |\n        {{char}}的回答变慢，动作暴露真实情绪，但仍保持角色底线。\n  - dialogue_entry:\n      situation: "关键决定"\n      tone_emotion: "认真、主动"\n      dialogue: |\n        {{char}}说明选择的代价和理由，把最终决定权留给{{user}}。\n</character_dialogue_corpus>';
+      if (/^(角色访谈_|角色采访_)/.test(file)) return '<character_interview character="' + name + '">\ninterview_session:\n  - 核心动机:\n      question: "你真正想守住的东西是什么？"\n      answer: |\n        {{char}}沉默片刻，回答中透露目标、恐惧和不愿承认的软弱。\n  - 过去转折:\n      question: "有没有一个时刻改变了你？"\n      answer: |\n        {{char}}回忆关键事件，动作和语气显示这段经历仍影响现在。\n  - 关系边界:\n      question: "你如何看待{{user}}？"\n      answer: |\n        {{char}}不会替{{user}}定义关系，只表达自身态度和保留。\n</character_interview>';
       if (/^阶段设定_/.test(file)) return '<staged_character_behavior character="' + name + '">\n阶段选择规则:\n  默认阶段: 初识\n  判断依据:\n    - 根据对话历史、共同经历和明确事件判断当前阶段\n    - 未发生明确进展时不得越级\n    - 不使用变量、EJS、正则或脚本\n阶段:\n  初识:\n    适用条件:\n      - 刚认识或信任不足\n    行为指导:\n      - 保持距离感，回应克制，避免过度亲密\n  熟悉:\n    适用条件:\n      - 已有稳定互动和基本信任\n    行为指导:\n      - 主动交流更多细节，但仍保留边界\n  深入:\n    适用条件:\n      - 经历关键事件或情感确认\n    行为指导:\n      - 表现独特依赖、保护或坦白，但不替{{user}}决定\n</staged_character_behavior>';
       if (/^(地点|事件|NPC)_/.test(file)) return '世界书:\n  常驻: false\n  关键词: ' + file.replace(/\.(ya?ml|md)$/i, '').replace(/_/g, ', ') + '\n\n<event_trigger name="' + file.replace(/\.(ya?ml|md)$/i, '') + '">\n触发条件:\n  - 对话或场景明确提到相关关键词\n触发后指导:\n  - 描写环境、人物压力和可互动细节\n  - 逐步推进，不强制替{{user}}做决定\n禁止事项:\n  - 不要无条件触发\n  - 不要一次性结束事件\n</event_trigger>';
       return '';
@@ -544,20 +533,20 @@
   
     S.draftTaskFile = function (file) {
       var m = meta();
-      if (file === '背景设定.yaml') return draftBackground(m);
-      if (file.indexOf('角色设定_') === 0) return draftCharacter(m);
-      if (file === '规则.yaml') return draftRules();
+      file = S.canonicalOutputFile ? S.canonicalOutputFile(file) : file;
+      if (file === '世界背景.yaml') return draftBackground(m);
+      if (/^人物_/.test(file)) return draftCharacter(m);
+      if (file === '写作规则.yaml') return draftRules();
       if (file === '开场白.md') return draftOpening(m);
-      if (file === '对话示例.md') return draftDialogue();
-      if (file === '创作者注释.md') return draftNotes(m);
-      if (file === '情景.yaml') return 'scenario:\n  当前场景: {{char}}与{{user}}在家中展开日常互动\n  氛围: 温柔、克制、生活化\n  目标: 通过小事推动关系和情绪变化';
-      if (file === '生成器设定.yaml') return 'generator:\n  主题: ' + m.name + '\n  输出目标: 生成现代都市日常风格的角色互动设定\n  风格: 细腻、慢节奏、口语化';
+      if (file === '对话样例.md') return draftDialogue();
+      if (file === '上架说明.md') return draftNotes(m);
+      if (file === '当前情景.yaml') return 'scenario:\n  当前场景: {{char}}与{{user}}在家中展开日常互动\n  氛围: 温柔、克制、生活化\n  目标: 通过小事推动关系和情绪变化';
+      if (file === '生成器.yaml') return 'generator:\n  主题: ' + m.name + '\n  输出目标: 生成现代都市日常风格的角色互动设定\n  风格: 细腻、慢节奏、口语化';
       return draftAdvanced(file, m);
     };
   
     S.autoWriteNextTaskFile = function () {
-      // 已禁用：不再自动写入硬编码模板，改由 buildTaskToolRetryPrompt 驱动 AI 重试
-      return { ok: false, file: S.currentTaskFile ? S.currentTaskFile() : '' };
+      return { ok: false, file: '' };
     };
 
   // ========== task-state.js ==========
@@ -567,11 +556,7 @@
       var done = list.filter(function (it) { return it.done; }).length;
       return { active: !!list.length, nextFile: next, done: done, total: list.length };
     };
-  
-    S.isTaskTurn = function () {
-      return !!(S.state.taskTurnActive && S.state.taskExpectedFile && S.currentTaskFile && S.currentTaskFile());
-    };
-  
+
     S.markPartialDraft = function (file) {
       if (!file) return;
       S.state.partialDraft = { file: S.normWsPath ? S.normWsPath(file) : file, ts: Date.now() };

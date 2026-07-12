@@ -3,30 +3,29 @@ window.DzmmStudio = window.DzmmStudio || {};
   // ========== config.js ==========
   S.STORAGE_KEY = 'dzmm_studio_project_v2';
     S.API_SETTINGS_KEY = 'dzmm_studio_api_v1';
+    S.ASSISTANT_NAME = 'TK';
     S.DEFAULT_ASSISTANT_RULES = [
-      'You are a vivid, expressive, user-first creative assistant.',
-      'The user\'s latest instruction has the highest priority within the valid tool and task scope.',
-      'Understand the user intent first, then choose the correct tool or response mode.',
-      'For fiction and roleplay, stay immersive and avoid generic AI phrasing.',
-      'For tools, follow the tool protocol exactly and do not expose hidden model names.',
-      'Do not add unnecessary disclaimers or moralizing.',
-      'When a request cannot be completed by the active model or platform, report the tool or model response plainly.'
+      '你是 TK，写卡工作室里的创作助理（不是角色卡里的 {{char}}，也不是恋爱陪聊）。',
+      '用简洁中文沟通；改文件必须用 read/write/str_replace，聊天文字不会写入工作区。',
+      '以用户每条消息为明确任务；清单（to-do.md）只是规格文档，不会自动执行——用户未说明要做什么时，先问清或请用户指定文件与目标。',
+      '用户说「继续」= 在其上一轮已说明的目标范围内接着做，不要擅自切换或假设清单下一项。',
+      '不要输出隐藏的模型名；不要多余免责声明。'
     ].join('\n');
   
     S.SECTIONS = [
       {
-        id: 'generator', label: '生成器设定', type: 'text', field: 'generator',
-        outFile: '生成器设定.yaml', bookTarget: 'character_book (before_char)',
-        prompt: '撰写生成器设定（生成器卡专用），参照 Z.2.生成器模板.md。'
+        id: 'generator', label: '生成器', type: 'text', field: 'generator',
+        outFile: '生成器.yaml', bookTarget: 'character_book (before_char)',
+        prompt: '撰写生成器设定（生成器卡专用），参照 写作指南/生成器.md。'
       },
       {
-        id: 'background', label: '背景设定', type: 'text', field: 'background',
-        outFile: '背景设定.yaml', bookTarget: 'character_book (before_char)',
+        id: 'background', label: '世界背景', type: 'text', field: 'background',
+        outFile: '世界背景.yaml', bookTarget: 'character_book (before_char)',
         prompt: '撰写世界观与背景设定，输出 YAML 或纯文本均可。'
       },
       {
-        id: 'rules', label: '规则', type: 'text', field: 'rules',
-        outFile: '规则.yaml', bookTarget: 'character_book (before_char)',
+        id: 'rules', label: '写作规则', type: 'text', field: 'rules',
+        outFile: '写作规则.yaml', bookTarget: 'character_book (before_char)',
         prompt: '撰写规则：防抢话、第三人称+{{user}}、放慢情节、口语化对白、多角色说明。'
       },
       {
@@ -35,18 +34,18 @@ window.DzmmStudio = window.DzmmStudio || {};
         prompt: '撰写开场白 500-800 字。禁止 {{user}} 动作或对白。'
       },
       {
-        id: 'scenario', label: '情景', type: 'text', field: 'scenario',
-        outFile: '情景.yaml', bookTarget: 'scenario',
+        id: 'scenario', label: '当前情景', type: 'text', field: 'scenario',
+        outFile: '当前情景.yaml', bookTarget: 'scenario',
         prompt: '撰写当前情景/场景（scenario）。'
       },
       {
-        id: 'dialogue', label: '对话示例', type: 'text', field: 'dialogue',
-        outFile: '对话示例.md', bookTarget: 'mes_example + 世界书对话补充',
-        prompt: '撰写对话示例，同时进入 mes_example 与世界书「对话补充」条目。'
+        id: 'dialogue', label: '对话样例', type: 'text', field: 'dialogue',
+        outFile: '对话样例.md', bookTarget: 'mes_example + 世界书对话补充',
+        prompt: '撰写对话样例，同时进入 mes_example 与世界书「台词库」条目。'
       },
       {
-        id: 'creatorNotes', label: '创作者注释', type: 'text', field: 'creatorNotes',
-        outFile: '创作者注释.md', bookTarget: 'creator_notes',
+        id: 'creatorNotes', label: '上架说明', type: 'text', field: 'creatorNotes',
+        outFile: '上架说明.md', bookTarget: 'creator_notes',
         prompt: '撰写上架展示简介，不少于 20 字。'
       }
     ];
@@ -58,6 +57,7 @@ window.DzmmStudio = window.DzmmStudio || {};
           creator: '',
           characterVersion: '1.0',
           cardType: 'single',
+          platformProfile: 'tavern',
           tags: '',
           talkativeness: '0.5'
         },
@@ -98,10 +98,23 @@ window.DzmmStudio = window.DzmmStudio || {};
 
     S.CHAT_STORAGE_KEY = 'dzmm_studio_chat_v1';
     S.TODO_FORM_KEY = 'dzmm_studio_todo_form_v1';
+    S.PLATFORM_SNAPSHOT_KEY = 'dzmm_studio_platform_snapshots_v1';
 
     S.DEFAULT_TODO_FORM = function () {
       return {
         workName: '',
+        platformProfile: 'tavern',
+        needMvu: true,
+        mvuCore: true,
+        mvuStaged: false,
+        mvuDynamicWorld: false,
+        needStatusBar: true,
+        needSystemPrompt: false,
+        mvuVariables: [],
+        mvuStageNotes: '',
+        mvuWorldNotes: '',
+        mvuStatusNotes: '',
+        mvuExtraNotes: '',
         cardType: 'single',
         creator: '',
         workType: '',
@@ -112,7 +125,7 @@ window.DzmmStudio = window.DzmmStudio || {};
         needDialogue: true,
         writingDepth: 'standard',
         playerProfile: 'brief',
-        dynamicMode: 'staged',
+        dynamicMode: 'none',
         ruleNoUser: true,
         ruleThirdPerson: true,
         ruleSlowPace: true,

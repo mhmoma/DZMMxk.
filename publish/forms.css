@@ -434,3 +434,41 @@
     padding: 6px 7px;
   }
 }
+
+.todo-hint {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin: 6px 0 10px;
+  line-height: 1.45;
+}
+
+.mvu-panel {
+  margin-top: 8px;
+  padding-top: 4px;
+  border-top: 1px dashed var(--border);
+}
+
+.todo-mvu-vars {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.todo-mvu-var-card {
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-2);
+}
+
+.todo-mvu-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.todo-mvu-toggle {
+  margin-bottom: 4px;
+}

@@ -16,9 +16,12 @@
       if (!base) throw { code: 'INVALID_URL', message: '请填写 API 地址' };
       if (!apiKey) throw { code: 'UNAUTHORIZED', message: '请填写 API 密钥' };
   
-      var res = await fetch(base + '/models', {
+      var req = S.buildOpenAiRequest('/models', baseUrl);
+      var headers = { 'Authorization': 'Bearer ' + apiKey };
+      Object.assign(headers, req.extraHeaders || {});
+      var res = await fetch(req.url, {
         method: 'GET',
-        headers: { 'Authorization': 'Bearer ' + apiKey }
+        headers: headers
       });
       if (!res.ok) throw { code: 'NETWORK_ERROR', message: '拉取模型失败 HTTP ' + res.status };
   
@@ -29,39 +32,107 @@
     };
   
     S.streamOpenAiChat = async function (baseUrl, apiKey, body, onChunk, signal) {
-      var url = S.normalizeOpenAiBase(baseUrl) + '/chat/completions';
-      var res = await fetch(url, {
-        method: 'POST',
-        signal: signal,
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer ' + apiKey
-        },
-        body: JSON.stringify({
-          model: body.model,
-          messages: body.messages,
-          max_tokens: body.max_tokens,
-          stream: true
-        })
-      });
-  
+      var result = await S.streamOpenAiCompletion(baseUrl, apiKey, body, function (partial) {
+        if (partial.content != null) onChunk(partial.content, false);
+      }, signal);
+      onChunk('', true);
+      return result;
+    };
+
+    /**
+     * OpenAI chat/completions with optional tools. Returns { content, tool_calls, finish_reason }.
+     * onPartial({ content, tool_calls }) for streaming UI updates.
+     */
+    S.streamOpenAiCompletion = async function (baseUrl, apiKey, body, onPartial, signal) {
+      var req = S.buildOpenAiRequest('/chat/completions', baseUrl);
+      var headers = {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + apiKey
+      };
+      Object.assign(headers, req.extraHeaders || {});
+      var payload = {
+        model: body.model,
+        messages: body.messages,
+        max_tokens: body.max_tokens,
+        stream: true
+      };
+      if (body.tools && body.tools.length) {
+        payload.tools = body.tools;
+        payload.tool_choice = body.tool_choice || 'auto';
+      }
+
+      var timeoutMs = (S.state.api && S.state.api.requestTimeoutMs) || 120000;
+      var timeoutCtrl = new AbortController();
+      var timeoutId = setTimeout(function () { timeoutCtrl.abort(); }, timeoutMs);
+      var linked = new AbortController();
+      function onAbort() { linked.abort(); }
+      if (signal) {
+        if (signal.aborted) {
+          clearTimeout(timeoutId);
+          throw new DOMException('Aborted', 'AbortError');
+        }
+        signal.addEventListener('abort', onAbort);
+      }
+      timeoutCtrl.signal.addEventListener('abort', onAbort);
+
+      var res;
+      try {
+        res = await fetch(req.url, {
+          method: 'POST',
+          signal: linked.signal,
+          headers: headers,
+          body: JSON.stringify(payload)
+        });
+      } catch (fetchErr) {
+        if (fetchErr && fetchErr.name === 'AbortError') {
+          if (signal && signal.aborted) throw fetchErr;
+          throw { code: 'TIMEOUT', message: '请求超时（' + Math.round(timeoutMs / 1000) + 's）', retryable: true };
+        }
+        var msg = fetchErr && fetchErr.message ? fetchErr.message : String(fetchErr);
+        throw { code: /timeout/i.test(msg) ? 'TIMEOUT' : 'NETWORK_ERROR', message: msg, retryable: true };
+      } finally {
+        clearTimeout(timeoutId);
+        if (signal) signal.removeEventListener('abort', onAbort);
+      }
+
       if (!res.ok) {
         var errText = '';
         try { errText = await res.text(); } catch (_) { /* ignore */ }
-        throw { code: 'NETWORK_ERROR', message: 'HTTP ' + res.status + (errText ? ': ' + errText.slice(0, 120) : '') };
+        var code = 'NETWORK_ERROR';
+        if (res.status === 429) code = 'RATE_LIMITED';
+        else if (res.status === 502 || res.status === 503 || res.status === 504) code = 'TIMEOUT';
+        throw { code: code, message: 'HTTP ' + res.status + (errText ? ': ' + errText.slice(0, 200) : ''), retryable: true };
       }
-  
+
       if (!res.body || !res.body.getReader) {
         var json = await res.json();
-        var text = json.choices && json.choices[0] && json.choices[0].message
-          ? json.choices[0].message.content : '';
-        onChunk(text, true);
-        return;
+        var msg = json.choices && json.choices[0] && json.choices[0].message;
+        var out = {
+          content: msg && msg.content ? msg.content : '',
+          tool_calls: msg && msg.tool_calls ? msg.tool_calls : null,
+          finish_reason: json.choices && json.choices[0] ? json.choices[0].finish_reason : 'stop'
+        };
+        if (onPartial) onPartial(out);
+        return out;
       }
-  
+
       var reader = res.body.getReader();
       var decoder = new TextDecoder();
       var buffer = '';
+      var content = '';
+      var toolCalls = {};
+      var finishReason = null;
+
+      function emit() {
+        if (!onPartial) return;
+        var list = null;
+        var keys = Object.keys(toolCalls);
+        if (keys.length) {
+          list = keys.sort(function (a, b) { return Number(a) - Number(b); }).map(function (k) { return toolCalls[k]; });
+        }
+        onPartial({ content: content, tool_calls: list });
+      }
+
       while (true) {
         if (signal && signal.aborted) throw new DOMException('Aborted', 'AbortError');
         var chunk = await reader.read();
@@ -72,18 +143,49 @@
         lines.forEach(function (line) {
           var trimmed = line.trim();
           if (!trimmed.startsWith('data:')) return;
-          var payload = trimmed.slice(5).trim();
-          if (payload === '[DONE]') return;
+          var pl = trimmed.slice(5).trim();
+          if (pl === '[DONE]') return;
           try {
-            var parsed = JSON.parse(payload);
-            var delta = parsed.choices && parsed.choices[0] && parsed.choices[0].delta;
-            if (delta && delta.content) onChunk(delta.content, false);
+            var parsed = JSON.parse(pl);
+            var choice = parsed.choices && parsed.choices[0];
+            if (!choice) return;
+            if (choice.finish_reason) finishReason = choice.finish_reason;
+            var delta = choice.delta || {};
+            if (delta.content) {
+              content += delta.content;
+              emit();
+            }
+            if (delta.tool_calls) {
+              delta.tool_calls.forEach(function (tc) {
+                var idx = tc.index != null ? tc.index : 0;
+                if (!toolCalls[idx]) {
+                  toolCalls[idx] = { id: '', type: 'function', function: { name: '', arguments: '' } };
+                }
+                if (tc.id) toolCalls[idx].id = tc.id;
+                if (tc.type) toolCalls[idx].type = tc.type;
+                if (tc.function) {
+                  if (tc.function.name) toolCalls[idx].function.name += tc.function.name;
+                  if (tc.function.arguments) toolCalls[idx].function.arguments += tc.function.arguments;
+                }
+              });
+              emit();
+            }
           } catch (err) {
             console.error('stream parse failed:', err.message);
           }
         });
       }
-      onChunk('', true);
+
+      var finalCalls = null;
+      var fkeys = Object.keys(toolCalls);
+      if (fkeys.length) {
+        finalCalls = fkeys.sort(function (a, b) { return Number(a) - Number(b); }).map(function (k) { return toolCalls[k]; });
+      }
+      return {
+        content: content,
+        tool_calls: finalCalls,
+        finish_reason: finishReason || (finalCalls ? 'tool_calls' : 'stop')
+      };
     };
 
     S.generateOpenAiImage = async function (prompt, dimension, negativePrompt) {
@@ -102,12 +204,15 @@
       if (api.imageModel) body.model = api.imageModel;
       if (negativePrompt) body.negative_prompt = negativePrompt;
 
-      var res = await fetch(base + '/images/generations', {
+      var req = S.buildOpenAiRequest('/images/generations', api.baseUrl);
+      var headers = {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + api.apiKey
+      };
+      Object.assign(headers, req.extraHeaders || {});
+      var res = await fetch(req.url, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer ' + api.apiKey
-        },
+        headers: headers,
         body: JSON.stringify(body)
       });
 
@@ -135,7 +240,12 @@
       }
       if (!out.apiKey && out.customApiKey) out.apiKey = out.customApiKey;
       if (!out.modelList) out.modelList = [];
-      if (out.assistantRules == null) out.assistantRules = S.DEFAULT_ASSISTANT_RULES || '';
+      if (!out.assistantRules ||
+          /For fiction and roleplay|vivid, expressive, user-first creative assistant|我的主人|主人，|遵命.*主人/i.test(out.assistantRules || '')) {
+        out.assistantRules = S.DEFAULT_ASSISTANT_RULES || '';
+      } else if (out.assistantRules == null) {
+        out.assistantRules = S.DEFAULT_ASSISTANT_RULES || '';
+      }
       if (!out.imageModel) out.imageModel = 'dall-e-3';
       return out;
     };

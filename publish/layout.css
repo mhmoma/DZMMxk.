@@ -28,6 +28,20 @@
   font-weight: 600;
 }
 
+.local-fs-badge {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--primary) 35%, transparent);
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.settings-status.local-fs-on {
+  color: var(--primary);
+}
+
 .topbar-actions {
   display: flex;
   flex-wrap: wrap;
@@ -41,10 +55,6 @@
   display: grid;
   gap: 10px;
   padding: 10px;
-}
-
-.workspace-4 {
-  grid-template-columns: minmax(220px, 260px) minmax(300px, 0.85fr) minmax(520px, 1.8fr);
 }
 
 .workspace-panel {
@@ -214,23 +224,13 @@
   min-height: 140px;
 }
 
-.todo-panel .panel-body {
-  padding: 10px;
-}
-
 @media (max-width: 1200px) {
-  .workspace-4 {
-    grid-template-columns: 1fr;
-    overflow-y: auto;
-  }
-
-  body {
+  body.app-view-studio {
     overflow: auto;
   }
 
   .stack-panel,
-  .chat-panel,
-  .todo-panel {
+  .chat-panel {
     min-height: 360px;
   }
 }
@@ -276,7 +276,7 @@
 }
 
 @media (max-width: 1200px) and (min-width: 760px) and (min-aspect-ratio: 4/3) {
-  body {
+  body.app-view-studio {
     overflow: hidden;
   }
 
@@ -300,9 +300,9 @@
     font-size: 11px;
   }
 
-  .workspace,
-  .workspace-4 {
-    grid-template-columns: minmax(170px, 0.72fr) minmax(250px, 0.95fr) minmax(330px, 1.35fr);
+  .studio-layout {
+    grid-template-columns: minmax(132px, 168px) minmax(0, 1fr) minmax(240px, 300px);
+    grid-template-areas: "files editor chat";
     gap: 7px;
     padding: 7px;
     overflow: hidden;
@@ -326,7 +326,6 @@
     gap: 5px;
   }
 
-  .todo-panel .panel-body,
   .workspace-preview-pane {
     padding: 7px;
   }
