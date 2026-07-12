@@ -10,10 +10,185 @@
 
   // ========== todo-form.js ==========
   var charCount = 0;
+  var mvuVarCount = 0;
+  var _lastPlatformProfile = 'tavern';
+  var _platformSnapshots = { tavern: null, light: null };
+
+  S.MVU_PRESET_VARIABLES = [
+    { name: '世界.当前时间', desc: '格式 yyyy年mm月dd日 星期X 上午/下午 hh:mm，对话或场景转换后自然推进' },
+    { name: '世界.当前地点', desc: '具体房间或场所名称，角色移动到新地点时更新' },
+    { name: '角色名.好感度', desc: '0-100，每次对话后按互动更新 ±1~5；多角色时每人独立，如「小姨妈.好感度」' },
+    { name: '角色名.当前着装', desc: '当前穿着描述，起床/洗澡/外出等场景更新' },
+    { name: '角色名.当前姿势', desc: '此刻身体姿态与动作，随场景和情绪更新' },
+    { name: '角色名.当前想法', desc: '内心真实想法，可与外在表现不一致' },
+    { name: '角色名.关系状态', desc: '与 {{user}} 的关系阶段，随好感度变化' }
+  ];
+
+  S.collectMvuVariables = function () {
+    var out = [];
+    document.querySelectorAll('.todo-mvu-var-card').forEach(function (card) {
+      var name = ((card.querySelector('.todo-mvu-var-name') || {}).value || '').trim();
+      var descEl = card.querySelector('.todo-mvu-var-desc');
+      var desc = descEl ? String(descEl.value || '').trim() : '';
+      if (name || desc) out.push({ name: name, desc: desc });
+    });
+    return out;
+  };
+
+  S.renderMvuVariables = function (list) {
+    var box = document.getElementById('todoMvuVars');
+    if (!box) return;
+    mvuVarCount = 0;
+    box.innerHTML = '';
+    var items = list && list.length ? list : [{ name: '', desc: '' }];
+    items.forEach(function (v) { S.addMvuVariable(v); });
+  };
+
+  S.addMvuVariable = function (data) {
+    var box = document.getElementById('todoMvuVars');
+    if (!box) return;
+    mvuVarCount++;
+    var id = mvuVarCount;
+    var v = data || { name: '', desc: '' };
+    var div = document.createElement('div');
+    div.className = 'todo-mvu-var-card';
+    div.dataset.mvuId = String(id);
+    div.innerHTML =
+      '<label class="field"><span>变量名</span><input class="todo-mvu-var-name" placeholder="角色名.好感度" value="' + esc(v.name) + '"></label>' +
+      '<label class="field"><span>说明 / 要求</span><textarea class="todo-mvu-var-desc" rows="2" placeholder="数值范围、何时更新…">' + esc(v.desc) + '</textarea></label>' +
+      (id > 1 ? '<button type="button" class="btn ghost small todo-mvu-var-del">删除</button>' : '<span class="todo-mvu-var-spacer"></span>');
+    box.appendChild(div);
+    var del = div.querySelector('.todo-mvu-var-del');
+    if (del) del.addEventListener('click', function () {
+      div.remove();
+      S.updateTodoSummary();
+    });
+    div.addEventListener('input', S.updateTodoSummary);
+  };
+
+  S.loadPresetMvuVariables = function () {
+    S.renderMvuVariables(S.MVU_PRESET_VARIABLES.map(function (v) {
+      return { name: v.name, desc: v.desc };
+    }));
+    S.updateTodoSummary();
+  };
   
     function esc(s) {
       return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
     }
+
+    function isTavernProfile(profile) {
+      return (profile || 'tavern') !== 'light';
+    }
+
+    S.defaultPlatformSlice = function (profile) {
+      if (profile === 'light') {
+        return { dynamicMode: 'staged' };
+      }
+      return {
+        needMvu: true,
+        mvuCore: true,
+        mvuStaged: false,
+        mvuDynamicWorld: false,
+        needStatusBar: true,
+        needSystemPrompt: false,
+        mvuVariables: S.MVU_PRESET_VARIABLES.slice(0, 3).map(function (v) {
+          return { name: v.name, desc: v.desc };
+        }),
+        mvuStageNotes: '',
+        mvuWorldNotes: '',
+        mvuStatusNotes: '',
+        mvuExtraNotes: ''
+      };
+    };
+
+    S.snapshotPlatformFields = function (profile) {
+      function val(id) { var el = document.getElementById(id); return el ? el.value.trim() : ''; }
+      function chk(id) { var el = document.getElementById(id); return el ? el.checked : false; }
+      if (profile === 'light') {
+        return { dynamicMode: val('todoDynamicMode') || 'staged' };
+      }
+      var needMvu = chk('todoNeedMvu');
+      return {
+        needMvu: needMvu,
+        mvuCore: needMvu && chk('todoMvuCore'),
+        mvuStaged: needMvu && chk('todoMvuStaged'),
+        mvuDynamicWorld: needMvu && chk('todoMvuDynamicWorld'),
+        needStatusBar: needMvu && chk('todoNeedStatusBar'),
+        needSystemPrompt: chk('todoNeedSystemPrompt'),
+        mvuVariables: needMvu ? S.collectMvuVariables() : [],
+        mvuStageNotes: val('todoMvuStageNotes'),
+        mvuWorldNotes: val('todoMvuWorldNotes'),
+        mvuStatusNotes: val('todoMvuStatusNotes'),
+        mvuExtraNotes: val('todoMvuExtraNotes')
+      };
+    };
+
+    S.fillPlatformFields = function (profile, slice) {
+      var data = slice || S.defaultPlatformSlice(profile);
+      function setChk(id, v) { var el = document.getElementById(id); if (el) el.checked = !!v; }
+      function set(id, v) { var el = document.getElementById(id); if (el) el.value = v; }
+      if (profile === 'light') {
+        set('todoDynamicMode', data.dynamicMode || 'staged');
+        return;
+      }
+      setChk('todoNeedMvu', data.needMvu !== false);
+      setChk('todoMvuCore', data.mvuCore !== false);
+      setChk('todoMvuStaged', !!data.mvuStaged);
+      setChk('todoMvuDynamicWorld', !!data.mvuDynamicWorld);
+      setChk('todoNeedStatusBar', data.needStatusBar !== false);
+      setChk('todoNeedSystemPrompt', !!data.needSystemPrompt);
+      set('todoMvuStageNotes', data.mvuStageNotes || '');
+      set('todoMvuWorldNotes', data.mvuWorldNotes || '');
+      set('todoMvuStatusNotes', data.mvuStatusNotes || '');
+      set('todoMvuExtraNotes', data.mvuExtraNotes || '');
+      if (S.renderMvuVariables) {
+        S.renderMvuVariables(data.mvuVariables && data.mvuVariables.length
+          ? data.mvuVariables
+          : S.defaultPlatformSlice('tavern').mvuVariables);
+      }
+    };
+
+    S.sanitizeFormForPlatform = function (form) {
+      var out = Object.assign({}, form);
+      if (out.platformProfile === 'light') {
+        out.needMvu = false;
+        out.mvuCore = false;
+        out.mvuStaged = false;
+        out.mvuDynamicWorld = false;
+        out.needStatusBar = false;
+        out.needSystemPrompt = false;
+        out.mvuVariables = [];
+        out.mvuStageNotes = '';
+        out.mvuWorldNotes = '';
+        out.mvuStatusNotes = '';
+        out.mvuExtraNotes = '';
+        out.dynamicMode = out.dynamicMode || 'staged';
+      } else {
+        out.dynamicMode = 'none';
+        if (!out.needMvu) {
+          out.mvuCore = false;
+          out.mvuStaged = false;
+          out.mvuDynamicWorld = false;
+          out.needStatusBar = false;
+          out.mvuVariables = [];
+        }
+      }
+      return out;
+    };
+
+    S.onPlatformProfileChange = function (prev, next) {
+      _platformSnapshots[prev] = S.snapshotPlatformFields(prev);
+      var slice = _platformSnapshots[next] || S.defaultPlatformSlice(next);
+      S.fillPlatformFields(next, slice);
+      _lastPlatformProfile = next;
+      S.updatePlatformUi(next);
+      S.updateTodoSummary();
+      var form = S.sanitizeFormForPlatform(S.collectTodoForm());
+      S.state.todoForm = form;
+      S.saveTodoForm(form);
+      if (S.syncTodoFormToProject) S.syncTodoFormToProject(form);
+    };
   
     S.collectTodoForm = function () {
       function val(id) { var el = document.getElementById(id); return el ? el.value.trim() : ''; }
@@ -26,8 +201,24 @@
           outline: (card.querySelector('.todo-char-outline') || {}).value || ''
         });
       });
-      return {
+      var profile = val('todoPlatformProfile') || 'tavern';
+      var isTavern = isTavernProfile(profile);
+      var needMvuEl = document.getElementById('todoNeedMvu');
+      var needMvu = isTavern && needMvuEl ? needMvuEl.checked : false;
+      return S.sanitizeFormForPlatform({
         workName: val('todoWorkName'),
+        platformProfile: profile,
+        needMvu: needMvu,
+        mvuCore: needMvu && chk('todoMvuCore'),
+        mvuStaged: needMvu && chk('todoMvuStaged'),
+        mvuDynamicWorld: needMvu && chk('todoMvuDynamicWorld'),
+        needStatusBar: needMvu && chk('todoNeedStatusBar'),
+        needSystemPrompt: isTavern && chk('todoNeedSystemPrompt'),
+        mvuVariables: needMvu ? S.collectMvuVariables() : [],
+        mvuStageNotes: needMvu ? val('todoMvuStageNotes') : '',
+        mvuWorldNotes: needMvu ? val('todoMvuWorldNotes') : '',
+        mvuStatusNotes: needMvu ? val('todoMvuStatusNotes') : '',
+        mvuExtraNotes: needMvu ? val('todoMvuExtraNotes') : '',
         cardType: val('todoCardType') || 'single',
         creator: val('todoCreator'),
         workType: val('todoWorkType'),
@@ -38,7 +229,7 @@
         needDialogue: chk('todoNeedDialogue'),
         writingDepth: val('todoWritingDepth') || 'standard',
         playerProfile: val('todoPlayerProfile') || 'none',
-        dynamicMode: val('todoDynamicMode') || 'none',
+        dynamicMode: isTavern ? 'none' : (val('todoDynamicMode') || 'none'),
         ruleNoUser: chk('todoRuleNoUser'),
         ruleThirdPerson: chk('todoRuleThird'),
         ruleSlowPace: chk('todoRuleSlow'),
@@ -56,14 +247,18 @@
         creatorNotesOutline: val('todoCreatorOutline'),
         rulesCustom: val('todoRulesCustom'),
         extraRequirements: val('todoExtra'),
+        generatorOutline: ((S.state.todoForm || {}).generatorOutline || ''),
         characters: chars.length ? chars : [{ name: '主角', role: '主角', outline: '' }]
-      };
+      });
     };
   
     S.fillTodoForm = function (form) {
       function set(id, v) { var el = document.getElementById(id); if (el) el.value = v; }
       function setChk(id, v) { var el = document.getElementById(id); if (el) el.checked = !!v; }
+      form = S.sanitizeFormForPlatform(form || {});
+      var profile = form.platformProfile || 'tavern';
       set('todoWorkName', form.workName);
+      set('todoPlatformProfile', profile);
       set('todoCardType', form.cardType);
       set('todoCreator', form.creator);
       set('todoWorkType', form.workType);
@@ -74,7 +269,6 @@
       setChk('todoNeedDialogue', form.needDialogue);
       set('todoWritingDepth', form.writingDepth || 'standard');
       set('todoPlayerProfile', form.playerProfile || 'none');
-      set('todoDynamicMode', form.dynamicMode || 'none');
       setChk('todoRuleNoUser', form.ruleNoUser);
       setChk('todoRuleThird', form.ruleThirdPerson);
       setChk('todoRuleSlow', form.ruleSlowPace);
@@ -95,6 +289,8 @@
       set('todoCreatorOutline', form.creatorNotesOutline);
       set('todoRulesCustom', form.rulesCustom);
       set('todoExtra', form.extraRequirements);
+      S.fillPlatformFields(profile, S.extractPlatformSlice(profile, form));
+      if (S.updatePlatformUi) S.updatePlatformUi(profile);
       S.renderTodoCharacters(form.characters || []);
     };
   
@@ -118,8 +314,8 @@
       div.innerHTML =
         '<label class="field"><span>角色名</span><input class="todo-char-name" value="' + esc(ch.name) + '"></label>' +
         '<label class="field"><span>定位</span><input class="todo-char-role" value="' + esc(ch.role) + '"></label>' +
-        '<label class="field"><span>大纲</span><textarea class="todo-char-outline" rows="2">' + esc(ch.outline) + '</textarea></label>' +
-        (id > 1 ? '<button type="button" class="btn ghost small todo-char-del">删除</button>' : '');
+        '<label class="field"><span>大纲</span><textarea class="todo-char-outline" rows="2" placeholder="可选">' + esc(ch.outline) + '</textarea></label>' +
+        (id > 1 ? '<button type="button" class="btn ghost small todo-char-del">删除角色</button>' : '');
       box.appendChild(div);
       var del = div.querySelector('.todo-char-del');
       if (del) del.addEventListener('click', function () {
@@ -135,29 +331,46 @@
       if (!box) return;
       var f = S.collectTodoForm();
       var files = [];
-      if (f.needBackground) files.push('背景设定.yaml');
-      if (f.cardType === 'generator') files.push('生成器设定.yaml');
+      if (f.needBackground) files.push('世界背景.yaml');
+      if (f.cardType === 'generator') files.push('生成器.yaml');
       if (f.needCharacter !== false) {
         (f.characters || []).forEach(function (ch) {
-          files.push('角色设定_' + ((ch.name || '').trim() || '主角') + '.yaml');
+          files.push(S.characterOutputFile((ch.name || '').trim() || '主角'));
         });
       }
-      files.push('规则.yaml');
+      files.push('写作规则.yaml');
       if (f.needOpening) files.push('开场白.md');
-      if (f.needScenario) files.push('情景.yaml');
-      if (f.needDialogue) files.push('对话示例.md');
+      if (f.needScenario) files.push('当前情景.yaml');
+      if (f.needDialogue) files.push('对话样例.md');
+      if (S.getTavernTodoFiles) files = files.concat(S.getTavernTodoFiles(f));
       if (S.getAdvancedTodoFiles) files = files.concat(S.getAdvancedTodoFiles(f));
-      files.push('创作者注释.md', (f.workName || '作品名称') + '.yaml');
-      box.innerHTML = '<strong>将生成</strong> ' + files.join(' / ');
-    };
-  
-    S.saveTodoForm = function (form) {
-      return S._kvPut(S.TODO_FORM_KEY, form);
+      files.push('上架说明.md', (f.workName || '作品名称') + '.yaml');
+      box.innerHTML = '<strong>将生成 ' + files.length + ' 项</strong> · ' +
+        files.slice(0, 5).join('、') + (files.length > 5 ? '…' : '');
     };
   
     S.loadTodoForm = async function () {
       var saved = await S._kvGet(S.TODO_FORM_KEY);
-      return Object.assign(S.DEFAULT_TODO_FORM(), saved || {});
+      var snapshots = await S._kvGet(S.PLATFORM_SNAPSHOT_KEY);
+      if (snapshots && typeof snapshots === 'object') {
+        _platformSnapshots.tavern = snapshots.tavern || null;
+        _platformSnapshots.light = snapshots.light || null;
+      }
+      var form = Object.assign(S.DEFAULT_TODO_FORM(), saved || {});
+      form = S.sanitizeFormForPlatform(form);
+      if (form.platformProfile === 'light') {
+        if (!saved || saved.dynamicMode === undefined) form.dynamicMode = 'staged';
+      } else {
+        if (!saved || saved.needMvu === undefined) form.needMvu = true;
+        if (!saved || saved.mvuCore === undefined) form.mvuCore = true;
+        if (!saved || saved.needStatusBar === undefined) form.needStatusBar = true;
+        if (!form.mvuVariables || !form.mvuVariables.length) {
+          form.mvuVariables = S.MVU_PRESET_VARIABLES.slice(0, 3).map(function (v) {
+            return { name: v.name, desc: v.desc };
+          });
+        }
+      }
+      return form;
     };
   
     S.initTodoForm = async function () {
@@ -165,11 +378,53 @@
       S.fillTodoForm(S.state.todoForm);
       S.updateTodoSummary();
       S.bindTodoSend();
+      S.bindTodoImport();
       var addBtn = document.getElementById('btnTodoAddChar');
       if (addBtn) addBtn.addEventListener('click', function () { S.addTodoCharacter(); });
+      var mvuAdd = document.getElementById('btnMvuAddVar');
+      if (mvuAdd) mvuAdd.addEventListener('click', function () { S.addMvuVariable(); S.updateTodoSummary(); });
+      var mvuPreset = document.getElementById('btnMvuPreset');
+      if (mvuPreset) mvuPreset.addEventListener('click', function () {
+        if (S.uiConfirm) {
+          S.uiConfirm('加载预设将替换当前变量列表，继续？', '加载预设').then(function (ok) {
+            if (ok) S.loadPresetMvuVariables();
+          });
+        } else S.loadPresetMvuVariables();
+      });
+      var mvuClear = document.getElementById('btnMvuClearVars');
+      if (mvuClear) mvuClear.addEventListener('click', function () {
+        S.renderMvuVariables([{ name: '', desc: '' }]);
+        S.updateTodoSummary();
+      });
       var panel = document.getElementById('todoPanel');
       if (panel) panel.addEventListener('input', S.updateTodoSummary);
       if (panel) panel.addEventListener('change', S.updateTodoSummary);
+      var platformEl = document.getElementById('todoPlatformProfile');
+      if (platformEl) {
+        _lastPlatformProfile = platformEl.value || 'tavern';
+        platformEl.addEventListener('change', function () {
+          var prev = _lastPlatformProfile || 'tavern';
+          var next = platformEl.value || 'tavern';
+          if (prev !== next) S.onPlatformProfileChange(prev, next);
+          else {
+            S.updatePlatformUi(next);
+            S.updateTodoSummary();
+          }
+        });
+      }
+      ['todoNeedMvu', 'todoNeedStatusBar', 'todoMvuCore'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) el.addEventListener('change', function () {
+          el.dataset.userTouched = '1';
+          if (id === 'todoNeedMvu' && S.updatePlatformUi) {
+            S.updatePlatformUi(document.getElementById('todoPlatformProfile').value || 'tavern');
+          }
+          S.updateTodoSummary();
+        });
+      });
+      S.updatePlatformUi(S.state.todoForm.platformProfile || 'tavern');
+      _lastPlatformProfile = S.state.todoForm.platformProfile || 'tavern';
+      _platformSnapshots[_lastPlatformProfile] = S.snapshotPlatformFields(_lastPlatformProfile);
       var workEl = document.getElementById('todoWorkName');
       if (workEl) workEl.addEventListener('input', function () {
         var f = S.collectTodoForm();
@@ -194,6 +449,125 @@
       return names.length ? names : ['主角'];
     }
   
+    S.getTavernTodoFiles = function (form) {
+      if (!form || form.platformProfile === 'light' || !form.needMvu) return [];
+      var out = [];
+      if (form.mvuCore !== false) {
+        out.push(
+          '变量结构.js',
+          '[初始变量]变量初始化.xyaml',
+          '[变量更新]变量更新规则.xyaml',
+          '变量列表.xyaml',
+          '[变量更新]变量输出格式.xyaml'
+        );
+      }
+      if (form.mvuStaged) {
+        getCharNames(form).forEach(function (n) {
+          out.push('分阶段设定_' + n + '.xyaml');
+        });
+      }
+      if (form.mvuDynamicWorld) out.push('动态世界内容.xyaml');
+      if (form.needStatusBar !== false) out.push('状态栏.html');
+      return out.filter(function (v, i, a) { return a.indexOf(v) === i; });
+    };
+
+    S.tavernTodoMarkdown = function (form) {
+      if (!form || form.platformProfile === 'light' || !form.needMvu) return '';
+      var md = '';
+      var vars = form.mvuVariables || [];
+      if (form.mvuCore !== false) {
+        md += '### ✅ 变量结构\n\n';
+        if (vars.length) {
+          md += '**需要追踪的变量：**\n\n';
+          vars.forEach(function (v, i) {
+            md += (i + 1) + '. **' + (v.name || '_[待填写]_') + '**：' + (v.desc || '_[待填写]_') + '\n';
+          });
+          md += '\n';
+        }
+        md += '**产出文件：** `变量结构.js`\n\n';
+        md += '**参考模板：** `变量指南/变量结构.md`\n\n---\n\n';
+        md += '### ✅ 变量初始化\n\n';
+        md += '**产出文件：** `[初始变量]变量初始化.xyaml`\n\n';
+        md += '**参考模板：** `变量指南/变量初始化.md`\n\n---\n\n';
+        md += '### ✅ 变量更新规则\n\n';
+        md += '**产出文件：** `[变量更新]变量更新规则.xyaml`\n\n';
+        md += '**参考模板：** `变量指南/变量更新规则.md`\n\n---\n\n';
+        md += '### ✅ 变量列表\n\n';
+        md += '**产出文件：** `变量列表.xyaml`\n\n';
+        md += '**参考模板：** `变量指南/变量列表.md`\n\n---\n\n';
+        md += '### ✅ 变量输出格式\n\n';
+        md += '**产出文件：** `[变量更新]变量输出格式.xyaml`\n\n';
+        md += '**参考模板：** `变量指南/变量输出格式.md`\n\n---\n\n';
+      }
+      if (form.mvuStaged) {
+        md += '### ✅ 分阶段角色设定\n\n';
+        if (form.mvuStageNotes) md += '```\n' + form.mvuStageNotes + '\n```\n\n';
+        getCharNames(form).forEach(function (n) {
+          md += '**产出文件：** `分阶段设定_' + n + '.xyaml`\n\n';
+        });
+        md += '**参考模板：** `变量指南/分阶段角色.md`\n\n---\n\n';
+      }
+      if (form.mvuDynamicWorld) {
+        md += '### ✅ 动态世界内容\n\n';
+        if (form.mvuWorldNotes) md += '```\n' + form.mvuWorldNotes + '\n```\n\n';
+        md += '**产出文件：** `动态世界内容.xyaml`\n\n';
+        md += '**参考模板：** `变量指南/动态世界.md`\n\n---\n\n';
+      }
+      if (form.needStatusBar !== false) {
+        md += '### ✅ 状态栏\n\n';
+        if (form.mvuStatusNotes) md += '```\n' + form.mvuStatusNotes + '\n```\n\n';
+        md += '**产出文件：** `状态栏.html`\n\n';
+        md += '**参考模板：** `变量指南/状态栏.md`\n\n---\n\n';
+      }
+      if (form.mvuExtraNotes) {
+        md += '**补充说明：**\n```\n' + form.mvuExtraNotes + '\n```\n\n';
+      }
+      md += '**变量系统总览：** `变量指南/变量系统说明.md`\n\n---\n\n';
+      return md;
+    };
+
+    S.TODO_FILENAME = 'to-do.md';
+
+    function todoTpl(key) {
+      return '`' + S.PATH_WRITING + '/' + key + '`';
+    }
+
+    function todoVarTpl(key) {
+      return '`' + S.PATH_VARIABLE + '/' + key + '`';
+    }
+
+    function todoSectionFooter(outputFile, templateKey) {
+      var md = '';
+      if (outputFile) md += '**产出文件：** `' + outputFile + '`\n\n';
+      if (templateKey) md += '**参考模板：** ' + todoTpl(templateKey) + '\n\n';
+      return md + '---\n\n';
+    }
+
+    S.buildTodoProgressSection = function (form) {
+      var steps = [];
+      if (form.needBackground) steps.push('世界背景完成');
+      if (form.cardType === 'generator') steps.push('生成器完成');
+      else if (form.needCharacter !== false) steps.push('人物设定完成');
+      steps.push('写作规则完成');
+      if (form.needOpening) steps.push('开场白完成');
+      if (form.needScenario) steps.push('当前情景完成');
+      if (form.needDialogue) steps.push('对话样例完成');
+      if (S.getAdvancedTodoFiles) {
+        var adv = S.getAdvancedTodoFiles(form) || [];
+        if (adv.some(function (f) { return /^台词库_/.test(f); })) steps.push('台词库完成');
+        if (adv.some(function (f) { return /^角色访谈_/.test(f); })) steps.push('角色访谈完成');
+        if (adv.indexOf('玩家档案.yaml') >= 0) steps.push('玩家档案完成');
+      }
+      if (form.platformProfile !== 'light' && form.needMvu && S.getTavernTodoFiles) {
+        var mvu = S.getTavernTodoFiles(form) || [];
+        if (mvu.length) steps.push('变量系统完成');
+      }
+      steps.push('上架说明完成');
+      steps.push('编写打包配置文件');
+      steps.push('运行打包程序生成角色卡');
+      return '## 创作进度跟踪\n\n' + steps.map(function (s) { return '- [ ] ' + s; }).join('\n') + '\n\n---\n\n';
+    };
+
     S.buildTodoMarkdown = function (form) {
       var w = form.workName || '作品名称';
       var cardType = form.cardType;
@@ -204,69 +578,62 @@
       var needScenario = form.needScenario;
       var needDialogue = form.needDialogue;
       var charNames = getCharNames(form);
-      var md = '# DZMM 角色卡创作任务清单\n\n';
-  
-      md += '## 工作区写入说明\n\n';
-      md += '- 处理本清单时，直接从第一项开始产出；不要只回复“已阅读”或“我将开始”。\n';
-      md += '- 需要创建新文件或完整覆盖文件时，请使用 `write_file` 工具块；普通回复不会进入工作区。\n';
-      md += '- 长篇正文不要塞进 JSON 的 `content` 字段；创建完整文件请使用 `<<<TOOL:write_file>>>` 多行工具块。\n';
-      md += '- 修改已有文件前，先用 `read_file` / `read_file_lines` / `search_files` 查看内容，再用 `replace_in_file` / `insert_in_file` / `append_file` 精确修改。\n';
-      md += '- 信息不完整时，基于已填写内容合理补全，先输出可编辑草稿。\n';
-      md += '- 每轮只创建或更新一个输出文件；完成后停下，询问用户是否继续下一项，不要一次性写完全部文件。\n';
-      md += '- 输出文件名以本清单标注的 `输出文件` 为准。\n\n';
-      md += '- 只有 `输出文件` 明确列出的文件才是待办；说明文字、参考模板、示例文件名不是额外任务。\n';
-      md += '- 查看工作区时，只能报告 `list_files` 工具结果里真实存在的文件，禁止说“之前已确认创建”来补不存在的文件。\n\n';
-      md += '## 自动补全质量要求\n\n';
-      md += '- 不要把待填写内容简化成几行 `# 姓名`、`# 性格` 或普通问答；必须按参考模板扩写成完整文件。\n';
-      md += '- 角色设定必须包含基础信息、背景故事、当前状态、性格、行为习惯、外貌、服装、人际关系、语气示例。\n';
-      md += '- 背景设定必须包含时代、地点、日常环境、关系前提、故事基调、关键场景。\n';
-      md += '- 规则文件必须使用结构化 YAML/XML 包裹，并展开每条规则的执行细则。\n';
-      md += '- 开场白、对话示例、创作者注释不能只写占位句；按本清单目标篇幅直接生成可用草稿。\n\n---\n\n';
-      if (S.qualityRequirementsMarkdown) md += S.qualityRequirementsMarkdown(form) + '\n\n---\n\n';
-  
-      md += '## 基本信息\n\n**作品名称：** ' + w + '\n\n';
-      md += '**卡片类型：** ' + cardTypeLabel(cardType) + ' (`' + cardType + '`)\n\n';
-      md += '**题材/风格：** ' + (form.workType || '_[待填写]_') + '\n\n';
-      md += '**创作者：** ' + (creator || '_[待填写]_') + '\n\n---\n\n';
-      md += '**写作深度：** ' + (form.writingDepth || 'standard') + '\n\n';
-      md += '**玩家设定：** ' + (form.playerProfile || 'none') + '\n\n';
-      md += '**动态内容：** ' + (form.dynamicMode || 'none') + '\n\n---\n\n';
+      var md = '# 角色卡创作任务清单\n\n';
+      md += '> 💡 **使用说明**：此文件由任务清单生成器自动生成，在创作过程中可以随时更新和调整。\n\n';
+      md += '> 📁 **文件组织建议**：\n';
+      md += '> - 清单保存为工作区 `to-do.md`，各设定产出文件与其同级\n';
+      md += '> - 助手不会自动跑清单；你在对话里说明要写哪一节、用哪个产出文件名\n';
+      md += '> - 需要规格时让助手 read `to-do.md` 与 `写作指南/…`、`变量指南/…`\n\n';
+      md += '---\n\n';
+
+      md += '## 基本信息\n\n';
+      md += '**作品名称：** ' + w + '\n\n';
+      md += '**作品类型：** ' + (form.workType || '_[待填写]_') + '\n\n';
+      if (creator) md += '**创作者：** ' + creator + '\n\n';
+      md += '---\n\n';
+
       md += '## 创作任务清单\n\n';
-  
+
       if (needBackground) {
-        md += '### ✅ 第一步：背景 / 世界观\n\n**输出文件：** `背景设定.yaml`\n\n';
+        md += '### ✅ 世界背景\n\n';
+        md += '**📋 世界背景详细信息：**\n\n';
         if (form.backgroundOutline) {
           md += '```\n' + form.backgroundOutline + '\n```\n\n';
         } else {
-          md += '- 时代：' + (form.bgEra || '_[待填写]_') + '\n';
-          md += '- 地点：' + (form.bgLocation || '_[待填写]_') + '\n\n';
-          if (form.bgDescription) md += '```\n' + form.bgDescription + '\n```\n\n';
-          if (form.bgSpecialRules) md += '特殊规则：\n```\n' + form.bgSpecialRules + '\n```\n\n';
+          md += '- **时代/时期：** ' + (form.bgEra || '_[待填写]_') + '\n';
+          md += '- **主要地点：** ' + (form.bgLocation || '_[待填写]_') + '\n\n';
+          if (form.bgDescription) {
+            md += '- **背景描述：**\n```\n' + form.bgDescription + '\n```\n\n';
+          }
+          if (form.bgSpecialRules) {
+            md += '- **特殊规则：**\n```\n' + form.bgSpecialRules + '\n```\n\n';
+          }
         }
-        md += cardType === 'rpg'
-          ? '**参考模板：** `基础模板/Z.1.RPG世界观模板.md`\n\n'
-          : '**参考模板：** `基础模板/Z.1.RPG世界观模板.md`（按需删减）\n\n';
-        md += '---\n\n';
+        md += todoSectionFooter('世界背景.yaml', '世界背景.md');
       }
-  
+
       if (cardType === 'generator') {
-        md += '### ✅ 生成器设定\n\n**输出文件：** `生成器设定.yaml`\n\n';
-        md += '**参考模板：** `基础模板/Z.2.生成器模板.md`\n\n---\n\n';
+        md += '### ✅ 生成器\n\n';
+        if (form.generatorOutline) md += '```\n' + form.generatorOutline + '\n```\n\n';
+        md += todoSectionFooter('生成器.yaml', '生成器.md');
       } else if (needCharacter) {
-        md += '### ✅ 第二步：角色设定\n\n**角色数量：** ' + form.characters.length + '\n\n';
-        form.characters.forEach(function (ch, index) {
+        md += '### ✅ 人物设定\n\n';
+        md += '**主要角色数量：** ' + (form.characters || []).length + '\n\n';
+        (form.characters || []).forEach(function (ch, index) {
           var name = ch.name || ('角色' + (index + 1));
-          md += '#### ' + name + '（' + (ch.role || '主角') + '）\n\n';
-          md += '**输出文件：** `角色设定_' + name + '.yaml`\n\n';
+          md += '#### 角色 ' + (index + 1) + '\n\n';
+          md += '**角色名称：** ' + name + '\n\n';
+          if (ch.role) md += '**角色定位：** ' + ch.role + '\n\n';
+          md += '**人物设定大纲：**\n\n';
           md += ch.outline ? '```\n' + ch.outline + '\n```\n\n' : '_[待填写]_\n\n';
+          md += '**产出文件：** `' + S.characterOutputFile(name) + '`\n\n';
+          md += '**参考模板：** ' + todoTpl('人物设定.md') + '\n\n';
         });
-        md += cardType === 'multi'
-          ? '**参考模板：** `基础模板/Z.2.多人角色模板.md`\n\n'
-          : '**参考模板：** `基础模板/Z.2.单人角色模板.md`\n\n';
         md += '---\n\n';
       }
-  
-      md += '### ✅ 规则 Rule（必填）\n\n**输出文件：** `规则.yaml`\n\n**须包含的规则项：**\n';
+
+      md += '### ✅ 写作规则（必填）\n\n';
+      md += '**须包含的规则项：**\n';
       if (form.ruleNoUser) md += '- [x] 防抢话\n';
       if (form.ruleThirdPerson) md += '- [x] 第三人称 + {{user}}\n';
       if (form.ruleSlowPace) md += '- [x] 放慢情节\n';
@@ -274,56 +641,56 @@
       if (form.ruleMultiChar) md += '- [x] 多角色/旁白说明\n';
       md += '\n';
       if (form.rulesCustom) md += '**自定义：**\n```\n' + form.rulesCustom + '\n```\n\n';
-      md += '**参考模板：** `基础模板/Z.6.规则模板.md`\n\n---\n\n';
-  
-      md += '### ✅ 世界书配置（character_book）\n\n';
-      md += '打包时写入 `data.character_book`，DZMM 导入后设定显示在**世界书**栏（`description` 留空）。\n\n';
-      md += '> `build-card.js` 自动处理条目格式与 PNG 嵌入（`chara` + `ccv3` 完整 v3）。\n\n';
-      md += '**条目映射（自动生成到 yaml）：**\n\n';
-      if (needBackground) md += '- `背景设定.yaml` → before_char\n';
-      md += '- `规则.yaml` → before_char\n';
-      if (cardType === 'generator') md += '- `生成器设定.yaml` → before_char\n';
-      if (needCharacter) charNames.forEach(function (n) { md += '- `角色设定_' + n + '.yaml` → after_char\n'; });
-      if (needDialogue) md += '- `对话示例.md` → after_char（对话补充条目）\n';
-      md += '- 额外设定可新建 `.yaml` / `.md` 文件，预览和打包会自动加入世界书。\n';
-      md += '- `开场白.md`、`情景.yaml`、`创作者注释.md` 属于字段文件，不会作为额外世界书条目。\n';
-      md += '- 创建额外世界书文件时，请在文件顶部写配置块：`世界书:`、`常驻: true/false`、`关键词: 触发词1, 触发词2`。核心设定常驻；地点、组织、道具、事件、NPC、术语等按关键词触发。\n';
-      md += '\n**参考模板：** `基础模板/Z.8.世界书条目.md`\n\n---\n\n';
-  
+      md += todoSectionFooter('写作规则.yaml', '写作规则.md');
+
       if (needOpening) {
-        md += '### ✅ 开场白\n\n**输出文件：** `开场白.md` → 映射 `first_mes`\n\n';
+        md += '### ✅ 开场白\n\n';
         md += '**目标篇幅：** ' + (form.openingLength || '500-800字') + '\n\n';
+        if (form.platformProfile !== 'light' && form.needMvu && form.needStatusBar !== false) {
+          md += '**酒馆卡：** 正文须包含 `<StatusPlaceHolderImpl/>`\n\n';
+        }
         if (form.openingOutline) md += '```\n' + form.openingOutline + '\n```\n\n';
-        md += '**参考模板：** `基础模板/Z.3.开场白.md`\n\n---\n\n';
+        md += todoSectionFooter('开场白.md', '开场白.md');
       }
+
       if (needScenario) {
-        md += '### ✅ 情景 Scenario\n\n**输出文件：** `情景.yaml` → 映射 `scenario`\n\n';
+        md += '### ✅ 当前情景\n\n';
         if (form.scenarioOutline) md += '```\n' + form.scenarioOutline + '\n```\n\n';
-        md += '---\n\n';
+        md += todoSectionFooter('当前情景.yaml', null);
       }
+
       if (needDialogue) {
-        md += '### ✅ 对话示例\n\n**输出文件：** `对话示例.md` → 映射 `mes_example`\n\n';
+        md += '### ✅ 对话样例\n\n';
         if (form.dialogueScenes) md += '**场景：** ' + form.dialogueScenes + '\n\n';
-        md += '**参考模板：** `基础模板/Z.4.对话示例.md`\n\n---\n\n';
+        md += todoSectionFooter('对话样例.md', '台词库.md');
       }
-  
+
       if (S.advancedTodoMarkdown) md += S.advancedTodoMarkdown(form);
-  
-      md += '### ✅ 创作者注释\n\n**输出文件：** `创作者注释.md` → 映射 `creator_notes`（上架展示，≥20字）\n\n';
+      if (S.tavernTodoMarkdown) md += S.tavernTodoMarkdown(form);
+
+      md += '### ✅ 上架说明\n\n';
       if (form.creatorNotesOutline) md += '```\n' + form.creatorNotesOutline + '\n```\n\n';
-      md += '**参考模板：** `基础模板/Z.7.创作者注释.md`\n\n---\n\n';
-  
+      md += todoSectionFooter('上架说明.md', '上架说明.md');
+
       if (form.extraRequirements && form.extraRequirements.trim()) {
-        md += '## 额外需求\n\n```\n' + form.extraRequirements.trim() + '\n```\n\n---\n\n';
+        md += '## 额外需求\n\n**特殊要求或补充说明：**\n```\n' + form.extraRequirements.trim() + '\n```\n\n---\n\n';
       }
-  
-      md += '## 📦 DZMM 打包说明\n\n在**本目录根**创建 `' + w + '.yaml`：\n\n```yaml\n';
+
+      md += S.buildTodoProgressSection(form);
+
+      md += '## 📦 角色卡打包说明\n\n';
+      if (form.platformProfile === 'light') {
+        md += '小体量卡：`description` 打包时留空，设定全部进 `character_book`。\n\n';
+      } else {
+        md += '酒馆卡：本地 `npm start` 后点「导出 JSON/PNG」，由服务端 `build-card` 打包（含变量脚本与状态栏 regex）。\n\n';
+      }
+      md += '在作品目录创建 `' + w + '.yaml`（本地模式会自动生成）：\n\n```yaml\n';
       md += 'name: ' + w + '\ncreator: "' + creator + '"\ncharacter_version: "1.0"\ncard_type: ' + cardType + '\n\nfields:\n';
       md += '  description: ""\n  personality: ""\n';
-      md += '  scenario: ' + (needScenario ? '作品/' + w + '/情景.yaml' : '""') + '\n';
+      md += '  scenario: ' + (needScenario ? '作品/' + w + '/当前情景.yaml' : '""') + '\n';
       md += '  first_mes: ' + (needOpening ? '作品/' + w + '/开场白.md' : '""') + '\n';
-      md += '  mes_example: ' + (needDialogue ? '作品/' + w + '/对话示例.md' : '""') + '\n';
-      md += '  creator_notes: 作品/' + w + '/创作者注释.md\n  system_prompt: ""\n  post_history_instructions: ""\n\n';
+      md += '  mes_example: ' + (needDialogue ? '作品/' + w + '/对话样例.md' : '""') + '\n';
+      md += '  creator_notes: 作品/' + w + '/上架说明.md\n  system_prompt: ""\n  post_history_instructions: ""\n\n';
       md += '# DZMM：设定全部进 character_book，description 打包时留空\n';
       S.buildCharacterBookYamlLines(w, cardType, needBackground, needCharacter, charNames, needDialogue).forEach(function (line) {
         md += line + '\n';
@@ -336,6 +703,127 @@
       return md;
     };
   
+    S.updatePlatformUi = function (profile) {
+      var isLight = profile === 'light';
+      var isTavern = !isLight;
+      document.body.classList.toggle('platform-light', isLight);
+      document.body.classList.toggle('platform-tavern', isTavern);
+
+      var tavernGroup = document.getElementById('tavernExtrasGroup');
+      var lightGroup = document.getElementById('lightExtrasGroup');
+      var hint = document.getElementById('platformModeHint');
+      var panel = document.getElementById('mvuPanel');
+      var needMvu = document.getElementById('todoNeedMvu');
+      var sysPrompt = document.getElementById('todoNeedSystemPrompt');
+      var sysChip = sysPrompt ? sysPrompt.closest('.todo-chip-check') : null;
+
+      if (tavernGroup) tavernGroup.hidden = isLight;
+      if (lightGroup) lightGroup.hidden = isTavern;
+      if (panel && needMvu) panel.hidden = isLight || !needMvu.checked;
+      if (sysChip) sysChip.hidden = isLight;
+      if (!isLight && needMvu && !needMvu.dataset.userTouched) needMvu.checked = true;
+
+      if (hint) {
+        hint.textContent = isLight
+          ? '小体量：静态 YAML 世界书，禁 MVU/xyaml/状态栏'
+          : '酒馆：动态由 MVU（xyaml + UpdateVariable）控制';
+      }
+
+      var depthEl = document.getElementById('todoWritingDepth');
+      if (depthEl) {
+        depthEl.querySelectorAll('option[data-light-label]').forEach(function (opt) {
+          var label = isLight ? opt.getAttribute('data-light-label') : opt.getAttribute('data-tavern-label');
+          if (label) opt.textContent = label;
+        });
+      }
+    };
+
+    S.saveTodoForm = function (form) {
+      var clean = S.sanitizeFormForPlatform(form);
+      var profile = clean.platformProfile || 'tavern';
+      _platformSnapshots[profile] = S.extractPlatformSlice(profile, clean);
+      S._kvPut(S.PLATFORM_SNAPSHOT_KEY, {
+        tavern: _platformSnapshots.tavern,
+        light: _platformSnapshots.light
+      });
+      return S._kvPut(S.TODO_FORM_KEY, clean);
+    };
+
+    S.importCustomOrder = function (raw) {
+      var data = raw;
+      if (typeof raw === 'string') {
+        try { data = JSON.parse(raw); } catch (e) { throw new Error('JSON 格式无效'); }
+      }
+      if (!data || typeof data !== 'object') throw new Error('文件内容无效');
+
+      var formData = data;
+      var clientNote = '';
+      if (data.kind === 'dzmm-custom-order') {
+        formData = data.form || {};
+        var c = data.client || {};
+        var parts = [];
+        if (c.contact) parts.push('联系方式：' + c.contact);
+        if (c.deadline) parts.push('期望完成：' + c.deadline);
+        if (c.reference) parts.push('参考：\n' + c.reference);
+        if (c.delivery && c.delivery.length) parts.push('期望交付：' + c.delivery.join('、'));
+        if (parts.length) clientNote = '【定制客户信息】\n' + parts.join('\n');
+      }
+
+      var form = Object.assign(S.DEFAULT_TODO_FORM(), formData);
+      if (clientNote) {
+        form.extraRequirements = clientNote + (form.extraRequirements ? '\n\n' + form.extraRequirements : '');
+      }
+      form = S.sanitizeFormForPlatform(form);
+      S.fillTodoForm(form);
+      S.state.todoForm = form;
+      S.saveTodoForm(form);
+      if (S.syncTodoFormToProject) S.syncTodoFormToProject(form);
+      S.updateTodoSummary();
+      return form;
+    };
+
+    S.bindTodoImport = function () {
+      var input = document.getElementById('todoImportOrder');
+      if (!input) return;
+      input.addEventListener('change', function () {
+        var file = input.files && input.files[0];
+        input.value = '';
+        if (!file) return;
+        var reader = new FileReader();
+        reader.onload = function () {
+          try {
+            S.importCustomOrder(reader.result);
+            if (S.uiAlert) S.uiAlert('定制清单已导入，请核对表单后点击「生成清单」');
+          } catch (err) {
+            if (S.uiAlert) S.uiAlert('导入失败：' + (err.message || '未知错误'));
+          }
+        };
+        reader.onerror = function () {
+          if (S.uiAlert) S.uiAlert('读取文件失败');
+        };
+        reader.readAsText(file, 'UTF-8');
+      });
+    };
+
+    S.extractPlatformSlice = function (profile, form) {
+      if (profile === 'light') {
+        return { dynamicMode: form.dynamicMode || 'staged' };
+      }
+      return {
+        needMvu: form.needMvu,
+        mvuCore: form.mvuCore,
+        mvuStaged: form.mvuStaged,
+        mvuDynamicWorld: form.mvuDynamicWorld,
+        needStatusBar: form.needStatusBar,
+        needSystemPrompt: form.needSystemPrompt,
+        mvuVariables: form.mvuVariables || [],
+        mvuStageNotes: form.mvuStageNotes || '',
+        mvuWorldNotes: form.mvuWorldNotes || '',
+        mvuStatusNotes: form.mvuStatusNotes || '',
+        mvuExtraNotes: form.mvuExtraNotes || ''
+      };
+    };
+
     S.syncTodoFormToProject = function (form) {
       S.setProject(Object.assign({}, S.state.project, {
         meta: {
@@ -343,6 +831,7 @@
           creator: form.creator || '',
           characterVersion: '1.0',
           cardType: form.cardType,
+          platformProfile: form.platformProfile || 'tavern',
           tags: S.state.project.meta.tags || '',
           talkativeness: S.state.project.meta.talkativeness || '0.5'
         }
@@ -370,25 +859,25 @@
       var afterOrder = 1;
   
       if (cardType === 'generator') {
-        lines = lines.concat(entryLines('生成器设定', base + '/生成器设定.yaml', 'before_char', beforeOrder++));
-        lines = lines.concat(entryLines('规则', base + '/规则.yaml', 'before_char', beforeOrder++));
+        lines = lines.concat(entryLines('生成器', base + '/生成器.yaml', 'before_char', beforeOrder++));
+        lines = lines.concat(entryLines('写作规则', base + '/写作规则.yaml', 'before_char', beforeOrder++));
         return lines;
       }
-  
+
       if (needBackground) {
-        lines = lines.concat(entryLines('背景设定', base + '/背景设定.yaml', 'before_char', beforeOrder++));
+        lines = lines.concat(entryLines('世界背景', base + '/世界背景.yaml', 'before_char', beforeOrder++));
       }
-      lines = lines.concat(entryLines('规则', base + '/规则.yaml', 'before_char', beforeOrder++));
-  
+      lines = lines.concat(entryLines('写作规则', base + '/写作规则.yaml', 'before_char', beforeOrder++));
+
       if (needCharacter) {
         var names = charNames.length ? charNames : ['主角'];
         names.forEach(function (name) {
-          lines = lines.concat(entryLines('角色设定_' + name, base + '/角色设定_' + name + '.yaml', 'after_char', afterOrder++));
+          lines = lines.concat(entryLines('人物_' + name, base + '/人物_' + name + '.yaml', 'after_char', afterOrder++));
         });
       }
-  
+
       if (needDialogue) {
-        lines = lines.concat(entryLines('对话补充', base + '/对话示例.md', 'after_char', afterOrder++));
+        lines = lines.concat(entryLines('台词库', base + '/对话样例.md', 'after_char', afterOrder++));
       }
       return lines;
     };

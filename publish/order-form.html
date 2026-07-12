@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>DZMM 小体量卡 · 定制需求填写</title>
+  <link rel="stylesheet" href="./order-form.css">
+</head>
+<body>
+  <div class="order-page">
+    <header class="order-head">
+      <h1>DZMM 小体量卡 · 定制需求</h1>
+      <p>填写完成后导出 JSON 文件，发回给创作者即可</p>
+      <div class="order-notice">
+        本表单用于 <strong>DZMM 小体量角色卡</strong>定制。设定通过世界书加载，不支持酒馆式变量条、状态栏或数值脚本。
+        带 <strong>*</strong> 为必填项。
+      </div>
+    </header>
+
+    <form id="orderForm" novalidate>
+      <section class="order-section">
+        <header class="order-section-head">
+          <h2>一、基本信息</h2>
+          <span>必填</span>
+        </header>
+        <div class="order-section-body">
+          <div class="grid-2">
+            <label class="field"><span>作品名称 *</span><input id="workName" required placeholder="卡面显示的名称"></label>
+            <label class="field"><span>创作者署名</span><input id="creator" placeholder="你希望署名的名字"></label>
+          </div>
+          <div class="grid-2">
+            <label class="field"><span>联系方式 *</span><input id="clientContact" required placeholder="微信 / QQ / 邮箱"></label>
+            <label class="field"><span>期望完成时间</span><input id="clientDeadline" placeholder="如：7 天内 / 不限"></label>
+          </div>
+          <label class="field"><span>参考作品 / 参考卡</span><textarea id="clientReference" rows="2" placeholder="链接、截图说明，或「想要类似 XXX 的感觉」"></textarea></label>
+        </div>
+      </section>
+
+      <section class="order-section">
+        <header class="order-section-head">
+          <h2>二、卡片类型与规模</h2>
+        </header>
+        <div class="order-section-body">
+          <p class="sub-title">卡片类型</p>
+          <div class="chips" id="cardTypeChips">
+            <label><input type="radio" name="cardType" value="single" checked><span>单人角色卡</span></label>
+            <label><input type="radio" name="cardType" value="multi"><span>多人角色卡</span></label>
+            <label><input type="radio" name="cardType" value="rpg"><span>RPG 世界观卡</span></label>
+            <label><input type="radio" name="cardType" value="generator"><span>生成器卡</span></label>
+          </div>
+          <p class="sub-title" id="multiHint" hidden>多人卡请在下文「角色信息」中为每个角色各填一块</p>
+
+          <p class="sub-title">写作深度</p>
+          <div class="chips">
+            <label><input type="radio" name="writingDepth" value="light"><span>轻量</span></label>
+            <label><input type="radio" name="writingDepth" value="standard" checked><span>标准</span></label>
+            <label><input type="radio" name="writingDepth" value="deep"><span>深度 + 阶段设定</span></label>
+            <label><input type="radio" name="writingDepth" value="world"><span>世界增强</span></label>
+          </div>
+
+          <p class="sub-title">动态模式</p>
+          <div class="chips">
+            <label><input type="radio" name="dynamicMode" value="none"><span>不需要</span></label>
+            <label><input type="radio" name="dynamicMode" value="staged" checked><span>分阶段角色</span></label>
+            <label><input type="radio" name="dynamicMode" value="events"><span>动态事件</span></label>
+            <label><input type="radio" name="dynamicMode" value="both"><span>阶段 + 事件</span></label>
+          </div>
+
+          <p class="sub-title">玩家设定（{{user}}）</p>
+          <div class="chips">
+            <label><input type="radio" name="playerProfile" value="none"><span>不需要</span></label>
+            <label><input type="radio" name="playerProfile" value="brief" checked><span>简要玩家角色</span></label>
+            <label><input type="radio" name="playerProfile" value="full"><span>完整玩家档案</span></label>
+          </div>
+
+          <p class="sub-title">需要的内容</p>
+          <div class="chips">
+            <label><input type="checkbox" id="needBackground" checked><span>世界背景</span></label>
+            <label><input type="checkbox" id="needCharacter" checked><span>角色设定</span></label>
+            <label><input type="checkbox" id="needOpening" checked><span>开场白</span></label>
+            <label><input type="checkbox" id="needScenario"><span>当前情景</span></label>
+            <label><input type="checkbox" id="needDialogue" checked><span>对话样例</span></label>
+          </div>
+
+          <p class="sub-title">开场白篇幅</p>
+          <div class="chips">
+            <label><input type="radio" name="openingLength" value="300-500字"><span>300–500 字</span></label>
+            <label><input type="radio" name="openingLength" value="500-800字" checked><span>500–800 字</span></label>
+            <label><input type="radio" name="openingLength" value="800-1200字"><span>800–1200 字</span></label>
+          </div>
+        </div>
+      </section>
+
+      <section class="order-section">
+        <header class="order-section-head">
+          <h2>三、创作大纲</h2>
+          <button type="button" class="btn ghost small" id="btnAddChar">+ 添加角色</button>
+        </header>
+        <div class="order-section-body">
+          <label class="field"><span>题材风格</span><input id="workType" placeholder="现代都市、古代宫廷、校园、西幻…"></label>
+
+          <p class="sub-title">世界背景</p>
+          <div class="grid-2">
+            <label class="field"><span>时代</span><input id="bgEra" placeholder="可选"></label>
+            <label class="field"><span>地点</span><input id="bgLocation" placeholder="可选"></label>
+          </div>
+          <label class="field"><span>背景一句话概括</span><textarea id="backgroundOutline" rows="2" placeholder="时代、地点、核心冲突…"></textarea></label>
+          <label class="field"><span>背景详述（可选）</span><textarea id="bgDescription" rows="2"></textarea></label>
+          <label class="field"><span>特殊规则（可选）</span><textarea id="bgSpecialRules" rows="2" placeholder="如魔法存在但隐藏"></textarea></label>
+
+          <div id="generatorBlock" hidden>
+            <p class="sub-title">生成器用途</p>
+            <label class="field"><span>生成器说明</span><textarea id="generatorOutline" rows="3" placeholder="这张卡要生成什么、按什么规则生成…"></textarea></label>
+          </div>
+
+          <p class="sub-title">角色信息</p>
+          <div id="charList"></div>
+
+          <p class="sub-title">开场与对话</p>
+          <label class="field"><span>开场第一幕（2–5 句）</span><textarea id="openingOutline" rows="2" placeholder="第一幕发生什么、什么氛围…"></textarea></label>
+          <label class="field"><span>情景大纲（可选）</span><textarea id="scenarioOutline" rows="2"></textarea></label>
+          <label class="field"><span>希望对话样例覆盖的场景</span><input id="dialogueScenes" placeholder="日常拌嘴、安慰、暧昧、冲突后和解…"></label>
+          <label class="field"><span>上架说明大纲（可选）</span><textarea id="creatorNotesOutline" rows="2" placeholder="DZMM 展示简介要点"></textarea></label>
+        </div>
+      </section>
+
+      <section class="order-section">
+        <header class="order-section-head">
+          <h2>四、写作偏好与交付</h2>
+        </header>
+        <div class="order-section-body">
+          <p class="sub-title">写作规则（默认全选即可）</p>
+          <div class="chips">
+            <label><input type="checkbox" id="ruleNoUser" checked><span>防抢话</span></label>
+            <label><input type="checkbox" id="ruleThirdPerson" checked><span>第三人称</span></label>
+            <label><input type="checkbox" id="ruleSlowPace" checked><span>慢节奏</span></label>
+            <label><input type="checkbox" id="ruleColloquial" checked><span>口语化</span></label>
+            <label><input type="checkbox" id="ruleMultiChar" checked><span>多角色同场</span></label>
+          </div>
+          <label class="field"><span>自定义规则 / 禁忌（可选）</span><textarea id="rulesCustom" rows="2" placeholder="不能写什么、必须有什么元素…"></textarea></label>
+          <label class="field"><span>其他补充需求</span><textarea id="extraRequirements" rows="2"></textarea></label>
+
+          <p class="sub-title">期望交付物</p>
+          <div class="chips">
+            <label><input type="checkbox" name="delivery" value="png" checked><span>PNG 卡</span></label>
+            <label><input type="checkbox" name="delivery" value="json"><span>JSON</span></label>
+            <label><input type="checkbox" name="delivery" value="source"><span>源文件</span></label>
+            <label><input type="checkbox" name="delivery" value="playtest"><span>试玩后再改一版</span></label>
+          </div>
+        </div>
+      </section>
+
+      <div class="order-error" id="formError" hidden></div>
+
+      <div class="order-actions">
+        <button type="submit" class="btn primary">生成并导出清单</button>
+      </div>
+    </form>
+
+    <div class="order-result" id="orderResult" hidden>
+      <h3>清单已生成</h3>
+      <p>请将 <strong>JSON 文件</strong>发回给创作者；也可一并发送需求摘要 Markdown。</p>
+      <div class="order-result-actions">
+        <button type="button" class="btn primary" id="btnDownloadJson">下载 JSON（推荐）</button>
+        <button type="button" class="btn secondary" id="btnDownloadMd">下载需求摘要</button>
+        <button type="button" class="btn ghost" id="btnCopyJson">复制 JSON</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./js/order-form.js"></script>
+</body>
+</html>

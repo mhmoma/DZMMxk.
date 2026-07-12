@@ -1,27 +1,37 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" class="app-view-compose">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content, user-scalable=no">
   <title>写卡工作室</title>
   <link rel="stylesheet" href="./base.css">
+  <link rel="stylesheet" href="./scrollbars.css">
   <link rel="stylesheet" href="./layout.css">
   <link rel="stylesheet" href="./panels.css">
+  <link rel="stylesheet" href="./chat-render.css">
   <link rel="stylesheet" href="./task-checklist.css">
   <link rel="stylesheet" href="./forms.css">
   <link rel="stylesheet" href="./tool-log.css">
   <link rel="stylesheet" href="./landscape.css">
   <link rel="stylesheet" href="./mobile.css">
+  <link rel="stylesheet" href="./app-shell.css">
   <link rel="stylesheet" href="./editor-highlight.css">
   <link rel="stylesheet" href="./worldbook.css">
   <link rel="stylesheet" href="./image-assets.css">
+  <link rel="stylesheet" href="./play-chat.css">
 </head>
-<body class="mobile-view-compose">
+<body class="app-view-compose">
   <header class="topbar">
     <div class="brand">
       <span class="brand-mark">Card</span>
       <span class="brand-title">写卡工作室</span>
+      <span class="local-fs-badge" id="localFsBadge" hidden>本地磁盘</span>
     </div>
+    <nav class="app-nav" aria-label="主界面切换">
+      <button type="button" data-app-view="compose" class="active" aria-current="page">任务填写</button>
+      <button type="button" data-app-view="studio">创作工作室</button>
+      <button type="button" data-app-view="play">游玩预览</button>
+    </nav>
     <div class="topbar-actions">
       <label class="btn secondary file-btn">上传封面<input type="file" id="coverInput" accept="image/*" hidden></label>
       <label class="btn secondary file-btn">导入 JSON<input type="file" id="importJson" accept=".json,application/json" hidden></label>
@@ -53,208 +63,419 @@
         <label class="field"><span>图像模型</span><input id="apiImageModel" placeholder="dall-e-3"></label>
         <label class="field"><span>最大 Token</span><input id="apiMaxTokens" type="number" min="500" max="128000" step="100"></label>
         <label class="field"><span>AI 助手规则</span><textarea id="assistantRules" rows="8" placeholder="填写给 AI 助手的行为规则"></textarea></label>
+        <p class="settings-section-label">本地工作区</p>
+        <p class="settings-status" id="localFsStatus">检测中…</p>
         <p class="settings-status" id="settingsStatus">本地调试请用支持 CORS 的 API 代理地址</p>
       </div>
     </div>
   </div>
 
-  <main class="workspace workspace-4">
-    <section class="panel todo-panel" id="todoPanel">
-      <div class="panel-head">
-        <h2>任务填写</h2>
-        <button type="button" class="btn primary small" id="btnTodoSend">生成并发送</button>
-      </div>
-      <div class="panel-body scroll-area todo-form-body">
-        <div class="todo-core">
-          <label class="field"><span>作品名称</span><input id="todoWorkName" placeholder="作品名"></label>
-          <label class="field"><span>卡片类型</span>
-            <select id="todoCardType">
-              <option value="single">单人角色卡</option>
-              <option value="multi">多人角色卡</option>
-              <option value="rpg">RPG 世界观卡</option>
-              <option value="generator">生成器卡</option>
-            </select>
-          </label>
-          <label class="field"><span>题材风格</span><input id="todoWorkType" placeholder="古代、都市..."></label>
-          <label class="field"><span>创作者</span><input id="todoCreator"></label>
-        </div>
-
-        <details class="todo-group" open>
-          <summary>输出内容</summary>
-          <div class="todo-chip-grid">
-            <label><input type="checkbox" id="todoNeedBg" checked><span>背景</span></label>
-            <label><input type="checkbox" id="todoNeedChar" checked><span>角色</span></label>
-            <label><input type="checkbox" id="todoNeedOpening" checked><span>开场白</span></label>
-            <label><input type="checkbox" id="todoNeedScenario"><span>情景</span></label>
-            <label><input type="checkbox" id="todoNeedDialogue" checked><span>对话</span></label>
-          </div>
-        </details>
-
-        <details class="todo-group" open>
-          <summary>写作质量</summary>
-          <label class="field"><span>写作深度</span>
-            <select id="todoWritingDepth">
-              <option value="light">轻量：基础可用</option>
-              <option value="standard" selected>标准：基础 + 语气补充</option>
-              <option value="deep">深度：采访 + 阶段设定</option>
-              <option value="world">世界增强：事件/地点/NPC</option>
-            </select>
-          </label>
-          <label class="field"><span>玩家设定</span>
-            <select id="todoPlayerProfile">
-              <option value="none">不生成</option>
-              <option value="brief" selected>简要玩家角色</option>
-              <option value="full">完整玩家角色</option>
-            </select>
-          </label>
-          <label class="field"><span>动态内容</span>
-            <select id="todoDynamicMode">
-              <option value="none">不启用</option>
-              <option value="staged" selected>分阶段角色</option>
-              <option value="events">动态事件</option>
-              <option value="both">阶段 + 事件</option>
-            </select>
-          </label>
-        </details>
-
-        <details class="todo-group" open>
-          <summary>角色</summary>
-          <div class="todo-chars-head">
-            <span>角色卡片</span>
-            <button type="button" class="btn ghost small" id="btnTodoAddChar">+ 角色</button>
-          </div>
-          <div id="todoChars"></div>
-        </details>
-
-        <details class="todo-group">
-          <summary>背景设定</summary>
-          <label class="field"><span>背景大纲</span><textarea id="todoBgOutline" rows="2" placeholder="简略：时代、地点、核心规则..."></textarea></label>
-          <div class="todo-two-col">
-            <label class="field"><span>时代</span><input id="todoBgEra" placeholder="可选"></label>
-            <label class="field"><span>地点</span><input id="todoBgLocation" placeholder="可选"></label>
-          </div>
-          <label class="field"><span>背景详述</span><textarea id="todoBgDesc" rows="2" placeholder="详细模式可选"></textarea></label>
-          <label class="field"><span>特殊规则</span><textarea id="todoBgRules" rows="2" placeholder="可选"></textarea></label>
-        </details>
-
-        <details class="todo-group">
-          <summary>规则</summary>
-          <div class="todo-chip-grid">
-            <label><input type="checkbox" id="todoRuleNoUser" checked><span>防抢话</span></label>
-            <label><input type="checkbox" id="todoRuleThird" checked><span>第三人称</span></label>
-            <label><input type="checkbox" id="todoRuleSlow" checked><span>慢节奏</span></label>
-            <label><input type="checkbox" id="todoRuleColloq" checked><span>口语化</span></label>
-            <label><input type="checkbox" id="todoRuleMulti" checked><span>多角色</span></label>
-          </div>
-          <label class="field"><span>自定义规则</span><textarea id="todoRulesCustom" rows="2" placeholder="叙事风格、禁忌话题..."></textarea></label>
-        </details>
-
-        <details class="todo-group">
-          <summary>开场 / 情景 / 对话</summary>
-          <label class="field"><span>开场白大纲</span><textarea id="todoOpeningOutline" rows="2"></textarea></label>
-          <p class="section-label">开场白篇幅</p>
-          <div class="todo-chip-grid">
-            <label><input type="radio" name="todoOpeningLen" value="300-500字"><span>300-500</span></label>
-            <label><input type="radio" name="todoOpeningLen" value="500-800字" checked><span>500-800</span></label>
-            <label><input type="radio" name="todoOpeningLen" value="800-1200字"><span>800-1200</span></label>
-          </div>
-          <label class="field"><span>情景大纲</span><textarea id="todoScenarioOutline" rows="2"></textarea></label>
-          <label class="field"><span>对话场景</span><input id="todoDialogueScenes" placeholder="日常、紧张..."></label>
-        </details>
-
-        <details class="todo-group">
-          <summary>补充要求</summary>
-          <label class="field"><span>创作者注释</span><textarea id="todoCreatorOutline" rows="2"></textarea></label>
-          <label class="field"><span>额外需求</span><textarea id="todoExtra" rows="2"></textarea></label>
-        </details>
-
+  <div id="appViewCompose" class="app-view">
+    <div class="todo-page" id="todoPanel">
+      <header class="todo-page-head">
+        <h1>任务填写</h1>
         <div class="todo-output-summary" id="todoOutputSummary"></div>
-      </div>
-    </section>
+        <label class="btn secondary file-btn" title="导入客户填写的定制清单 JSON">导入定制清单<input type="file" id="todoImportOrder" accept=".json,application/json" hidden></label>
+        <button type="button" class="btn primary" id="btnTodoSend">生成清单 →</button>
+      </header>
 
-    <section class="panel chat-panel" id="chatPanel">
-      <div class="panel-head chat-head-minimal">
-        <h2>对话</h2>
-        <div class="chat-head-actions">
-          <button type="button" class="btn ghost small" id="btnToolLog">工具日志</button>
-          <span class="chat-status-dot" id="chatStatus" data-state="idle"></span>
-        </div>
-      </div>
-      <div class="chat-task-bar scroll-area" id="chatTaskChecklist" hidden></div>
-      <div class="tool-log-panel scroll-area" id="toolLogPanel" hidden></div>
-      <div class="chat-messages scroll-area" id="chatMessages"></div>
-      <div class="chat-compose">
-        <textarea id="chatInput" class="chat-input" rows="3" placeholder="描述你想改什么，例如：背景故事太单薄，帮我加强一下…"></textarea>
-        <div class="chat-compose-actions">
-          <button type="button" class="btn primary" id="btnChatSend">发送</button>
-          <button type="button" class="btn danger" id="btnChatStop" disabled>停止</button>
-          <button type="button" class="btn secondary" id="btnChatContinue">继续</button>
-          <button type="button" class="btn ghost" id="btnChatClear">清空</button>
-        </div>
-      </div>
-    </section>
+      <div class="todo-page-body">
+          <section class="todo-zone todo-zone-basic">
+            <header class="todo-zone-head">
+              <h2 class="todo-zone-title">基础配置</h2>
+              <p id="platformModeHint" class="platform-mode-hint"></p>
+            </header>
+            <div class="todo-zone-inner">
+              <div class="todo-fields-grid cols-4">
+                <label class="field"><span>平台模式</span>
+                  <select id="todoPlatformProfile">
+                    <option value="tavern" selected>酒馆卡（SillyTavern）</option>
+                    <option value="light">小体量卡（世界书精简）</option>
+                  </select>
+                </label>
+                <label class="field"><span>作品名称</span><input id="todoWorkName" placeholder="作品名"></label>
+                <label class="field"><span>创作者</span><input id="todoCreator"></label>
+                <label class="field"><span>卡片类型</span>
+                  <select id="todoCardType">
+                    <option value="single">单人角色卡</option>
+                    <option value="multi">多人角色卡</option>
+                    <option value="rpg">RPG 世界观卡</option>
+                    <option value="generator">生成器卡</option>
+                  </select>
+                </label>
+                <label class="field"><span>题材风格</span><input id="todoWorkType" placeholder="古代、都市…"></label>
+                <label class="field"><span>写作深度</span>
+                  <select id="todoWritingDepth">
+                    <option value="light">轻量</option>
+                    <option value="standard" selected>标准</option>
+                    <option value="deep" data-light-label="深度 + 阶段设定" data-tavern-label="深度 + 采访">深度</option>
+                    <option value="world" data-light-label="世界增强" data-tavern-label="采访扩展">世界增强</option>
+                  </select>
+                </label>
+                <label class="field"><span>玩家设定</span>
+                  <select id="todoPlayerProfile">
+                    <option value="none">不生成</option>
+                    <option value="brief" selected>简要玩家角色</option>
+                    <option value="full">完整玩家角色</option>
+                  </select>
+                </label>
+                <div id="lightExtrasGroup" class="light-extras-group">
+                  <label class="field"><span>动态模式（小体量）</span>
+                    <select id="todoDynamicMode">
+                      <option value="none">不启用</option>
+                      <option value="staged" selected>分阶段角色</option>
+                      <option value="events">动态事件</option>
+                      <option value="both">阶段 + 事件</option>
+                    </select>
+                  </label>
+                </div>
+              </div>
+              <div class="todo-sub-block">
+                <p class="todo-sub-title">输出内容</p>
+                <div class="todo-chips">
+                  <label><input type="checkbox" id="todoNeedBg" checked><span>背景</span></label>
+                  <label><input type="checkbox" id="todoNeedChar" checked><span>角色</span></label>
+                  <label><input type="checkbox" id="todoNeedOpening" checked><span>开场白</span></label>
+                  <label><input type="checkbox" id="todoNeedScenario"><span>情景</span></label>
+                  <label><input type="checkbox" id="todoNeedDialogue" checked><span>对话</span></label>
+                </div>
+              </div>
+            </div>
+          </section>
 
-    <section class="panel workspace-panel" id="workspacePanel">
-      <div class="panel-head">
-        <h2>工作区</h2>
-        <div class="panel-head-actions">
-          <button type="button" class="btn ghost small" id="btnNewFile">+ 新建</button>
-          <button type="button" class="btn ghost small" id="btnClearCurrentProject" title="清空当前项目工作区文件">清当前项目</button>
-          <button type="button" class="btn danger small" id="btnClearAllProjects" title="重置本地保存的项目、对话和任务进度">清所有项目</button>
-          <div class="tab-bar">
-            <button type="button" class="tab active" data-ws-tab="files">文件</button>
-            <button type="button" class="tab" data-ws-tab="preview">预览</button>
+          <section class="todo-zone todo-zone-mvu" id="tavernExtrasGroup">
+            <header class="todo-zone-head">
+              <h2 class="todo-zone-title">变量系统（酒馆卡）</h2>
+              <label class="field inline todo-mvu-toggle">
+                <input type="checkbox" id="todoNeedMvu" checked><span>启用变量系统</span>
+              </label>
+            </header>
+            <div id="mvuPanel" class="mvu-panel todo-zone-inner">
+              <div class="todo-mvu-toolbar">
+                <p class="todo-sub-title">组件</p>
+                <div class="todo-chips">
+                  <label><input type="checkbox" id="todoMvuCore" checked><span>变量核心</span></label>
+                  <label><input type="checkbox" id="todoMvuStaged"><span>分阶段角色</span></label>
+                  <label><input type="checkbox" id="todoMvuDynamicWorld"><span>动态世界</span></label>
+                  <label><input type="checkbox" id="todoNeedStatusBar" checked><span>状态栏</span></label>
+                  <label class="todo-chip-check"><input type="checkbox" id="todoNeedSystemPrompt"><span>高级提示词</span></label>
+                </div>
+                <div class="todo-mvu-actions">
+                  <button type="button" class="btn ghost small" id="btnMvuAddVar">+ 添加变量</button>
+                  <button type="button" class="btn ghost small" id="btnMvuPreset">加载预设</button>
+                  <button type="button" class="btn ghost small" id="btnMvuClearVars">清空</button>
+                </div>
+              </div>
+              <p class="todo-sub-title">追踪变量</p>
+              <div id="todoMvuVars" class="todo-mvu-vars"></div>
+              <div class="todo-fields-grid cols-2">
+                <label class="field"><span>分阶段说明</span><textarea id="todoMvuStageNotes" rows="2" placeholder="好感度 0-30：冷淡…"></textarea></label>
+                <label class="field"><span>动态世界说明</span><textarea id="todoMvuWorldNotes" rows="2" placeholder="时间为夜晚时…"></textarea></label>
+                <label class="field"><span>状态栏需求</span><textarea id="todoMvuStatusNotes" rows="2" placeholder="进度条、天气…"></textarea></label>
+                <label class="field"><span>补充说明</span><textarea id="todoMvuExtraNotes" rows="2" placeholder="可选"></textarea></label>
+              </div>
+            </div>
+          </section>
+
+          <section class="todo-zone todo-zone-content">
+            <header class="todo-zone-head">
+              <h2 class="todo-zone-title">创作内容</h2>
+              <button type="button" class="btn ghost small" id="btnTodoAddChar">+ 添加角色</button>
+            </header>
+            <div class="todo-zone-inner todo-content-grid">
+              <div class="todo-panel-box">
+                <h3 class="todo-panel-title">角色</h3>
+                <div id="todoChars" class="todo-chars-list"></div>
+              </div>
+              <div class="todo-panel-box">
+                <h3 class="todo-panel-title">世界背景</h3>
+                <label class="field"><span>背景大纲</span><textarea id="todoBgOutline" rows="2" placeholder="时代、地点、核心规则…"></textarea></label>
+                <div class="todo-fields-grid cols-2">
+                  <label class="field"><span>时代</span><input id="todoBgEra" placeholder="可选"></label>
+                  <label class="field"><span>地点</span><input id="todoBgLocation" placeholder="可选"></label>
+                </div>
+                <label class="field"><span>背景详述</span><textarea id="todoBgDesc" rows="2" placeholder="可选"></textarea></label>
+                <label class="field"><span>特殊规则</span><textarea id="todoBgRules" rows="2" placeholder="可选"></textarea></label>
+                <h3 class="todo-panel-title">写作规则</h3>
+                <div class="todo-chips">
+                  <label><input type="checkbox" id="todoRuleNoUser" checked><span>防抢话</span></label>
+                  <label><input type="checkbox" id="todoRuleThird" checked><span>第三人称</span></label>
+                  <label><input type="checkbox" id="todoRuleSlow" checked><span>慢节奏</span></label>
+                  <label><input type="checkbox" id="todoRuleColloq" checked><span>口语化</span></label>
+                  <label><input type="checkbox" id="todoRuleMulti" checked><span>多角色</span></label>
+                </div>
+                <label class="field"><span>自定义规则</span><textarea id="todoRulesCustom" rows="2" placeholder="叙事风格、禁忌话题…"></textarea></label>
+              </div>
+              <div class="todo-panel-box">
+                <h3 class="todo-panel-title">开场 / 情景 / 对话</h3>
+                <label class="field"><span>开场白大纲</span><textarea id="todoOpeningOutline" rows="2" placeholder="可选"></textarea></label>
+                <p class="todo-sub-title">开场白篇幅</p>
+                <div class="todo-chips todo-chips-radio">
+                  <label><input type="radio" name="todoOpeningLen" value="300-500字"><span>300–500 字</span></label>
+                  <label><input type="radio" name="todoOpeningLen" value="500-800字" checked><span>500–800 字</span></label>
+                  <label><input type="radio" name="todoOpeningLen" value="800-1200字"><span>800–1200 字</span></label>
+                </div>
+                <label class="field"><span>情景大纲</span><textarea id="todoScenarioOutline" rows="2" placeholder="可选"></textarea></label>
+                <label class="field"><span>对话场景</span><input id="todoDialogueScenes" placeholder="日常、紧张…"></label>
+                <h3 class="todo-panel-title">补充要求</h3>
+                <label class="field"><span>上架说明</span><textarea id="todoCreatorOutline" rows="2" placeholder="可选"></textarea></label>
+                <label class="field"><span>额外需求</span><textarea id="todoExtra" rows="2" placeholder="可选"></textarea></label>
+              </div>
+            </div>
+          </section>
+      </div>
+    </div>
+  </div>
+
+  <div id="appViewStudio" class="app-view" hidden>
+    <main class="studio-layout">
+      <aside class="panel studio-files-panel" id="studioFilesPanel">
+        <div class="panel-head studio-files-head">
+          <h2>文件</h2>
+          <div class="panel-head-actions">
+            <button type="button" class="btn ghost small" id="btnNewFile">+ 新建</button>
           </div>
         </div>
-      </div>
-      <div class="workspace-files-pane" id="wsFilesPane">
-        <div class="workspace-split">
-          <aside class="file-tree scroll-area" id="fileTree"></aside>
-          <div class="file-editor-wrap">
-            <div class="file-editor-head" id="editorTitle">工作区</div>
-            <div class="code-editor-shell">
-              <pre id="fileEditorHighlight" class="file-editor-highlight" aria-hidden="true"></pre>
-              <textarea id="fileEditor" class="editor-area file-editor-area" spellcheck="false"></textarea>
+        <div class="file-tree scroll-area" id="fileTree"></div>
+      </aside>
+
+      <section class="panel studio-editor-panel" id="workspacePanel">
+        <div class="panel-head studio-editor-head">
+          <h2 class="studio-editor-title" id="editorTitle">编辑</h2>
+          <div class="panel-head-actions">
+            <button type="button" class="btn ghost small" id="btnClearCurrentProject" title="清空当前项目工作区文件">清当前项目</button>
+            <button type="button" class="btn danger small" id="btnClearAllProjects" title="重置本地保存的项目、对话和任务进度">清所有项目</button>
+            <div class="tab-bar">
+              <button type="button" class="tab active" data-ws-tab="files">编辑</button>
+              <button type="button" class="tab" data-ws-tab="web" id="wsTabWeb" title="预览当前文件的 HTML/网页效果">网页</button>
+              <button type="button" class="tab" data-ws-tab="preview" title="预览整张角色卡（概览/世界书/YAML）">角色卡</button>
             </div>
           </div>
         </div>
-      </div>
-      <div class="workspace-preview-pane scroll-area" id="wsPreviewPane" hidden>
-        <div class="preview-inner" id="previewPanel">
-          <div class="tab-bar preview-tabs">
-            <button type="button" class="tab active" data-preview-tab="overview">概览</button>
-            <button type="button" class="tab" data-preview-tab="worldbook">世界书</button>
-            <button type="button" class="tab" data-preview-tab="yaml">YAML</button>
-            <button type="button" class="tab" data-preview-tab="json">JSON</button>
+        <div class="workspace-files-pane" id="wsFilesPane">
+          <div class="file-editor-wrap">
+            <div class="editor-disk-banner" id="editorDiskBanner" hidden>
+              <span id="editorDiskBannerText">磁盘上的文件已更新</span>
+              <button type="button" class="btn ghost small" id="editorDiskUseDisk">使用磁盘版本</button>
+              <button type="button" class="btn ghost small" id="editorDiskKeepEditor">保留编辑器</button>
+            </div>
+            <div class="editor-find-bar" id="editorFindBar" hidden>
+              <span class="editor-find-label">查找</span>
+              <input type="text" id="editorFindInput" class="editor-find-input" placeholder="输入关键词…" autocomplete="off" spellcheck="false">
+              <span class="editor-find-count" id="editorFindCount"></span>
+              <button type="button" class="btn ghost small" id="editorFindPrev" title="上一个 (Shift+Enter)">↑</button>
+              <button type="button" class="btn ghost small" id="editorFindNext" title="下一个 (Enter)">↓</button>
+              <button type="button" class="editor-find-close" id="editorFindClose" title="关闭 (Esc)">×</button>
+            </div>
+            <div class="code-editor-shell" id="codeEditorShell">
+              <div class="code-editor-body">
+                <div class="code-editor-gutter" id="fileEditorGutter" aria-hidden="true"></div>
+                <div class="code-editor-main">
+                  <pre id="fileEditorHighlight" class="file-editor-highlight" aria-hidden="true"></pre>
+                  <textarea id="fileEditor" class="editor-area file-editor-area" spellcheck="false" wrap="off" autocapitalize="off" autocomplete="off" autocorrect="off"></textarea>
+                </div>
+              </div>
+            </div>
+            <div class="editor-statusbar" id="editorStatusbar">
+              <span id="editorDiskStatus" class="editor-disk-status" data-state="off" title="本地磁盘同步">本地</span>
+              <button type="button" class="btn ghost small editor-disk-reload" id="editorReloadDisk" hidden title="从磁盘重新加载当前文件">↻ 磁盘</button>
+              <span id="editorStatusPos">第 1 行，第 1 列</span>
+              <span id="editorStatusLines">共 1 行</span>
+              <span class="editor-status-hints">Ctrl+F 查找 · Ctrl+G 跳转行</span>
+            </div>
           </div>
-          <div id="previewOverview" class="preview-pane"></div>
-          <div id="previewWorldbook" class="preview-pane" hidden></div>
-          <pre id="previewYaml" class="preview-pane json-pane" hidden></pre>
-          <pre id="previewJson" class="preview-pane json-pane" hidden></pre>
         </div>
-      </div>
-      <p class="workflow-hint" id="workflowHint"></p>
-    </section>
-  </main>
+        <div class="workspace-web-preview-pane" id="wsWebPreviewPane" hidden>
+          <div class="web-preview-toolbar">
+            <span class="web-preview-hint" id="webPreviewHint">HTML / 网页预览</span>
+            <button type="button" class="btn ghost small" id="btnWebPreviewRefresh" title="重新加载当前文件内容">↻ 刷新</button>
+          </div>
+          <div class="web-preview-body">
+            <iframe id="webPreviewFrame" class="web-preview-frame" title="网页预览" sandbox="allow-scripts allow-modals allow-forms allow-popups"></iframe>
+            <div class="web-preview-empty" id="webPreviewEmpty" hidden>
+              <p>当前文件不是网页格式。</p>
+              <p class="web-preview-empty-sub">支持 <code>.html</code>、<code>.htm</code>、<code>.svg</code>，或内容以 <code>&lt;!DOCTYPE</code> / <code>&lt;html</code> 开头的文件。</p>
+            </div>
+          </div>
+        </div>
+        <div class="workspace-preview-pane scroll-area" id="wsPreviewPane" hidden>
+          <div class="preview-inner" id="previewPanel">
+            <div class="tab-bar preview-tabs">
+              <button type="button" class="tab active" data-preview-tab="overview">概览</button>
+              <button type="button" class="tab" data-preview-tab="worldbook">世界书</button>
+              <button type="button" class="tab" data-preview-tab="yaml">YAML</button>
+              <button type="button" class="tab" data-preview-tab="json">JSON</button>
+            </div>
+            <div id="previewOverview" class="preview-pane"></div>
+            <div id="previewWorldbook" class="preview-pane" hidden></div>
+            <pre id="previewYaml" class="preview-pane json-pane" hidden></pre>
+            <pre id="previewJson" class="preview-pane json-pane" hidden></pre>
+          </div>
+        </div>
+        <p class="workflow-hint" id="workflowHint"></p>
+      </section>
 
-  <nav class="mobile-tabbar" aria-label="移动端工作区切换">
-    <button type="button" data-mobile-view="compose" aria-controls="todoPanel">任务</button>
-    <button type="button" data-mobile-view="workspace" aria-controls="workspacePanel">工作区</button>
-  </nav>
+      <section class="panel chat-panel" id="chatPanel">
+        <div class="panel-head chat-head-minimal">
+          <h2 class="tk-brand"><span class="tk-mark">TK</span></h2>
+          <div class="chat-head-actions">
+            <button type="button" class="btn ghost small" id="btnToolLog">工具日志</button>
+            <span class="chat-status-dot" id="chatStatus" data-state="idle"></span>
+          </div>
+        </div>
+        <div class="chat-task-bar scroll-area" id="chatTaskChecklist" hidden></div>
+        <div class="tool-log-panel scroll-area" id="toolLogPanel" hidden></div>
+        <div class="chat-messages scroll-area" id="chatMessages"></div>
+        <div class="chat-compose">
+          <textarea id="chatInput" class="chat-input" rows="3" placeholder="告诉 TK 你想改什么，例如：背景故事太单薄，帮我加强一下…"></textarea>
+          <div class="chat-compose-actions">
+            <button type="button" class="btn primary" id="btnChatSend">发送</button>
+            <button type="button" class="btn danger" id="btnChatStop" disabled>停止</button>
+            <button type="button" class="btn secondary" id="btnChatContinue">继续</button>
+            <button type="button" class="btn secondary" id="btnChatRetry" disabled title="API 超时或繁忙时，重新发起上一轮请求">重试</button>
+            <button type="button" class="btn secondary" id="btnCliAgent" title="使用服务端 CLI Agent（你自建的 agent/ 工具链）">CLI Agent</button>
+            <button type="button" class="btn ghost" id="btnChatClear">清空</button>
+          </div>
+          <label class="chat-cli-mode">
+            <input type="checkbox" id="chkCliAgentMode">
+            <span>发送键走 CLI Agent（否则走 TK 内置工具）</span>
+          </label>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="appViewPlay" class="app-view" hidden>
+    <div class="play-layout">
+      <aside class="play-sidebar">
+        <div class="play-sidebar-head">
+          <h2>游玩预览</h2>
+          <p class="play-card-name" id="playCardName">未加载</p>
+        </div>
+        <nav class="play-nav" aria-label="游玩导航">
+          <button type="button" class="play-nav-btn active" data-play-pane="landing">
+            <span class="play-nav-icon">🎮</span><span>游戏 & 介绍</span>
+          </button>
+          <button type="button" class="play-nav-btn" data-play-pane="chat">
+            <span class="play-nav-icon">💬</span><span>剧情对话</span>
+          </button>
+          <button type="button" class="play-nav-btn" data-play-pane="settings">
+            <span class="play-nav-icon">👤</span><span>人物设定</span>
+          </button>
+        </nav>
+        <div class="play-char-preview scroll-area" id="playCharPreview"></div>
+      </aside>
+
+      <section class="play-main">
+        <header class="play-main-head">
+          <div>
+            <h1 class="play-main-title" id="playMainTitle">游戏 & 介绍</h1>
+            <p class="play-main-sub" id="playMainSub">塔防热身 · 世界观介绍</p>
+          </div>
+          <div class="play-main-actions">
+            <label class="btn secondary small file-btn">导入卡片<input type="file" id="importPlayJson" accept=".json,application/json" hidden></label>
+            <button type="button" class="btn secondary small" id="playBtnLoadCard">加载工作区</button>
+            <button type="button" class="btn ghost small" id="playBtnOpenApi" title="API 设置">⚙ API</button>
+          </div>
+        </header>
+
+        <div class="play-pane active" data-play-pane="landing">
+          <div class="play-landing-body">
+            <iframe id="playLandingFrame" class="play-landing-frame" title="角色卡介绍与塔防" sandbox="allow-scripts allow-modals allow-forms allow-popups" hidden></iframe>
+            <div class="play-landing-empty" id="playLandingEmpty">
+              <p>尚未加载爱风月角色卡</p>
+              <p class="play-load-hint">点击右上角「加载工作区」或「导入卡片」<br>加载后可游玩塔防小游戏并进入剧情对话</p>
+              <button type="button" class="btn primary play-btn-load-ws">加载工作区卡片</button>
+            </div>
+          </div>
+          <div class="play-landing-bar">
+            <span class="play-load-hint">热身后点右侧进入剧情对话</span>
+            <button type="button" class="btn primary small" id="playBtnEnterChat">进入聊天 →</button>
+          </div>
+        </div>
+
+        <div class="play-pane" data-play-pane="chat">
+          <div class="play-chat-body scroll-area" id="playChatMessages"></div>
+          <div class="play-suggestions" id="playSuggestions" hidden></div>
+          <div class="play-compose">
+            <div class="play-compose-inner">
+              <textarea id="playChatInput" class="play-input" rows="2" placeholder="输入行动或对话… 发送「我叫XXX，男」可设定主角"></textarea>
+              <div class="play-compose-actions">
+                <button type="button" class="btn primary" id="playBtnSend">发送</button>
+                <button type="button" class="btn danger small" id="playBtnStop" disabled>停止</button>
+                <button type="button" class="btn ghost small" id="playBtnClear">清空</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="play-pane" data-play-pane="settings">
+          <div class="play-settings-body scroll-area" style="flex:1;min-height:0;padding:16px 20px;">
+            <div class="play-settings-section">
+              <h3>主角设定</h3>
+              <div class="play-char-field"><label>姓名</label><input id="playHeroName" placeholder="留空则称呼「你」"></div>
+              <div class="play-char-field"><label>性别</label>
+                <select id="playHeroGender">
+                  <option value="male">男（弟弟线·完整体验）</option>
+                  <option value="female">女（妹妹线）</option>
+                </select>
+              </div>
+            </div>
+            <div class="play-settings-section">
+              <h3>关系阶段</h3>
+              <div class="play-char-field"><label>当前阶段（可手动调整）</label>
+                <select id="playRelationStage">
+                  <option value="姐姐主场">姐姐主场</option>
+                  <option value="暗涌暧昧">暗涌暧昧</option>
+                  <option value="边界试探">边界试探</option>
+                  <option value="意外破防">意外破防</option>
+                  <option value="尺寸震撼">尺寸震撼</option>
+                  <option value="尊严瓦解">尊严瓦解</option>
+                  <option value="彻底臣服">彻底臣服</option>
+                </select>
+              </div>
+              <div class="play-stage-pills" id="playStagePills"></div>
+            </div>
+            <div class="play-settings-section">
+              <h3>卡片简介</h3>
+              <p class="play-char-readonly" id="playCardSummary">未加载</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="play-status-bar" id="playStatusBar">就绪</div>
+      </section>
+
+      <aside class="play-settings-panel">
+        <div class="play-settings-head"><h2>人物档案</h2></div>
+        <div class="play-settings-body scroll-area" id="playSideProfile"></div>
+      </aside>
+    </div>
+  </div>
 
   <script src="./js/core.js"></script>
+  <script src="./js/naming.js"></script>
+  <script src="./js/scrollbars.js"></script>
   <script src="./js/templates.js"></script>
+  <script src="./js/nova-templates.js"></script>
+  <script src="./js/mvu-templates.js"></script>
   <script src="./js/card.js"></script>
   <script src="./js/export.js"></script>
+  <script src="./js/zip-tool.js"></script>
   <script src="./js/project.js"></script>
   <script src="./js/todo.js"></script>
+  <script src="./js/cursor-agent.js"></script>
   <script src="./js/chat-core.js"></script>
+  <script src="./js/chat-render.js"></script>
+  <script src="./js/api.js"></script>
   <script src="./js/chat-runtime.js"></script>
+  <script src="./js/cli-agent.js"></script>
   <script src="./js/task.js"></script>
   <script src="./js/editor.js"></script>
-  <script src="./js/api.js"></script>
+  <script src="./js/local-fs.js"></script>
   <script src="./js/media.js"></script>
   <script src="./js/mobile.js"></script>
+  <script src="./js/play-chat.js"></script>
   <script src="./js/app.js"></script>
 </body>
 </html>
